@@ -129,509 +129,89 @@
 
 
 {% block scripts %}
-
-<!-- FACE-API.JS -->
-
-<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
-
-
 <script>
-
-const MODEL_URL =
-    "https://justadudewhohacks.github.io/face-api.js/models";
-
-
-/* ELEMENTS */
-
-const videoEl =
-    document.getElementById("video");
-
-const statusEl =
-    document.getElementById("status");
-
-const rollEl =
-    document.getElementById("roll");
-
-const nameEl =
-    document.getElementById("name");
-
-const emailEl =
-    document.getElementById("email");
-
-const departmentEl =
-    document.getElementById("department");
-
-const passwordEl =
-    document.getElementById("password");
-
-const startBtn =
-    document.getElementById("start");
-
-const captureBtn =
-    document.getElementById("capture");
-
-const saveBtn =
-    document.getElementById("save");
-
-const samplesEl =
-    document.getElementById("samples");
-
-
-/* VARIABLES */
-
+const videoEl = document.getElementById("video");
+const statusEl = document.getElementById("status");
+const rollEl = document.getElementById("roll");
+const nameEl = document.getElementById("name");
+const emailEl = document.getElementById("email");
+const departmentEl = document.getElementById("department");
+const passwordEl = document.getElementById("password");
+const startBtn = document.getElementById("start");
+const captureBtn = document.getElementById("capture");
+const saveBtn = document.getElementById("save");
+const samplesEl = document.getElementById("samples");
 let stream = null;
+let faceFrames = [];
 
-let embeddings = [];
-
-let modelsLoaded = false;
-
-
-/* STATUS */
-
-function setStatus(message) {
-
-    statusEl.textContent =
-        message;
-
+function setStatus(message) { statusEl.textContent = message; }
+function captureFrame() {
+    if (!videoEl.videoWidth || !videoEl.videoHeight) throw new Error("Camera is not ready yet.");
+    const canvas = document.createElement("canvas");
+    canvas.width = videoEl.videoWidth;
+    canvas.height = videoEl.videoHeight;
+    canvas.getContext("2d").drawImage(videoEl, 0, 0);
+    return canvas.toDataURL("image/jpeg", 0.85);
 }
 
-
-/* LOAD FACE MODELS */
-
-async function loadModels() {
-
-    if (modelsLoaded) {
-        return;
+startBtn.addEventListener("click", async () => {
+    startBtn.disabled = true;
+    try {
+        setStatus("Requesting camera permission...");
+        stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "user"}, audio: false});
+        videoEl.srcObject = stream;
+        await videoEl.play();
+        captureBtn.disabled = false;
+        setStatus("Camera ready. Capture three samples with slightly different face angles.");
+    } catch (error) {
+        startBtn.disabled = false;
+        setStatus("Camera error: " + error.message);
     }
+});
 
-
-    setStatus(
-        "Loading face recognition models..."
-    );
-
-
-    await Promise.all([
-
-        faceapi.nets.tinyFaceDetector
-            .loadFromUri(MODEL_URL),
-
-        faceapi.nets.faceLandmark68Net
-            .loadFromUri(MODEL_URL),
-
-        faceapi.nets.faceRecognitionNet
-            .loadFromUri(MODEL_URL)
-
-    ]);
-
-
-    modelsLoaded = true;
-
-
-    setStatus(
-        "Face recognition models loaded."
-    );
-
-}
-
-
-/* START CAMERA */
-
-startBtn.addEventListener(
-    "click",
-    async function () {
-
-        try {
-
-            startBtn.disabled =
-                true;
-
-
-            await loadModels();
-
-
-            setStatus(
-                "Requesting camera permission..."
-            );
-
-
-            stream =
-                await navigator
-                    .mediaDevices
-                    .getUserMedia({
-
-                        video: {
-                            facingMode: "user"
-                        },
-
-                        audio: false
-
-                    });
-
-
-            videoEl.srcObject =
-                stream;
-
-
-            captureBtn.disabled =
-                false;
-
-
-            setStatus(
-                "Camera ready. Look directly at the camera."
-            );
-
+captureBtn.addEventListener("click", () => {
+    try {
+        if (faceFrames.length >= 3) return;
+        faceFrames.push(captureFrame());
+        samplesEl.textContent = `Samples: ${faceFrames.length} / 3`;
+        if (faceFrames.length === 3) {
+            captureBtn.disabled = true;
+            saveBtn.disabled = false;
+            setStatus("Three images captured. Python MTCNN will validate and extract the faces when you save.");
+        } else {
+            setStatus(`Sample ${faceFrames.length} captured. Slightly change your face angle and capture again.`);
         }
+    } catch (error) { setStatus(error.message); }
+});
 
-        catch (error) {
-
-            console.error(
-                "Camera error:",
-                error
-            );
-
-
-            startBtn.disabled =
-                false;
-
-
-            setStatus(
-                "Camera error: "
-                + error.message
-            );
-
-        }
-
+saveBtn.addEventListener("click", async () => {
+    if (!rollEl.value.trim() || !nameEl.value.trim()) {
+        setStatus("Please enter the roll number and student name."); return;
     }
-);
-
-
-/* CAPTURE FACE SAMPLE */
-
-captureBtn.addEventListener(
-    "click",
-    async function () {
-
-        try {
-
-            captureBtn.disabled =
-                true;
-
-
-            setStatus(
-                "Detecting face..."
-            );
-
-
-            const result =
-                await faceapi
-                    .detectSingleFace(
-
-                        videoEl,
-
-                        new faceapi
-                            .TinyFaceDetectorOptions({
-
-                                inputSize: 320,
-
-                                scoreThreshold: 0.35
-
-                            })
-
-                    )
-                    .withFaceLandmarks()
-                    .withFaceDescriptor();
-
-
-            if (!result) {
-
-                setStatus(
-                    "No face detected. Look directly at the camera."
-                );
-
-
-                captureBtn.disabled =
-                    false;
-
-
-                return;
-
-            }
-
-
-            /* SAVE FACE EMBEDDING */
-
-            embeddings.push(
-                Array.from(
-                    result.descriptor
-                )
-            );
-
-
-            samplesEl.textContent =
-                `Samples: ${embeddings.length} / 3`;
-
-
-            if (
-                embeddings.length >= 3
-            ) {
-
-                captureBtn.disabled =
-                    true;
-
-
-                saveBtn.disabled =
-                    false;
-
-
-                setStatus(
-                    "3 samples captured. Click Save Student."
-                );
-
-            }
-
-            else {
-
-                setStatus(
-                    `Sample ${embeddings.length} captured. Change your face angle slightly and capture again.`
-                );
-
-
-                captureBtn.disabled =
-                    false;
-
-            }
-
-        }
-
-        catch (error) {
-
-            console.error(
-                "Capture error:",
-                error
-            );
-
-
-            captureBtn.disabled =
-                false;
-
-
-            setStatus(
-                "Capture error: "
-                + error.message
-            );
-
-        }
-
+    if (faceFrames.length < 3) { setStatus("Capture three face samples first."); return; }
+    saveBtn.disabled = true;
+    setStatus("Sending samples to Flask. MTCNN is detecting faces...");
+    try {
+        const response = await fetch("/api/students", {
+            method: "POST", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                roll_no: rollEl.value.trim(), name: nameEl.value.trim(),
+                email: emailEl.value.trim(), department: departmentEl.value.trim(),
+                password: passwordEl.value, face_frames: faceFrames
+            })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || `Server error ${response.status}`);
+        setStatus("Student registered successfully. Login username: " + data.login_username);
+        if (stream) stream.getTracks().forEach(track => track.stop());
+    } catch (error) {
+        setStatus("Registration failed: " + error.message);
+        saveBtn.disabled = false;
     }
-);
-
-
-/* SAVE STUDENT */
-
-saveBtn.addEventListener(
-    "click",
-    async function () {
-
-        try {
-
-            /* VALIDATION */
-
-            if (
-                !rollEl.value.trim()
-            ) {
-
-                setStatus(
-                    "Please enter Roll Number."
-                );
-
-                return;
-
-            }
-
-
-            if (
-                !nameEl.value.trim()
-            ) {
-
-                setStatus(
-                    "Please enter Student Name."
-                );
-
-                return;
-
-            }
-
-
-            if (
-                embeddings.length < 3
-            ) {
-
-                setStatus(
-                    "Please capture 3 face samples first."
-                );
-
-                return;
-
-            }
-
-
-            saveBtn.disabled =
-                true;
-
-
-            setStatus(
-                "Saving student..."
-            );
-
-
-            /* DATA */
-
-            const payload = {
-
-                roll_no:
-                    rollEl.value.trim(),
-
-                name:
-                    nameEl.value.trim(),
-
-                email:
-                    emailEl.value.trim(),
-
-                department:
-                    departmentEl.value.trim(),
-
-                password:
-                    passwordEl.value,
-
-                embeddings:
-                    embeddings
-
-            };
-
-
-            console.log(
-                "Sending student:",
-                payload
-            );
-
-
-            /* SEND TO FLASK */
-
-            const response =
-                await fetch(
-                    "/api/students",
-                    {
-
-                        method: "POST",
-
-                        headers: {
-
-                            "Content-Type":
-                                "application/json"
-
-                        },
-
-                        body:
-                            JSON.stringify(
-                                payload
-                            )
-
-                    }
-                );
-
-
-            /* READ SERVER RESPONSE */
-
-            const responseText =
-                await response.text();
-
-
-            let data;
-
-
-            try {
-
-                data =
-                    JSON.parse(
-                        responseText
-                    );
-
-            }
-
-            catch {
-
-                throw new Error(
-                    `Server returned HTTP ${response.status}: ${responseText}`
-                );
-
-            }
-
-
-            /* SERVER ERROR */
-
-            if (
-                !response.ok ||
-                !data.ok
-            ) {
-
-                throw new Error(
-                    data.error ||
-                    `Server error: ${response.status}`
-                );
-
-            }
-
-
-            /* SUCCESS */
-
-            setStatus(
-                "Student registered successfully! " +
-                "Login: " +
-                data.login_username
-            );
-
-
-            saveBtn.disabled =
-                true;
-
-
-            /* STOP CAMERA */
-
-            if (stream) {
-
-                stream
-                    .getTracks()
-                    .forEach(
-                        track =>
-                            track.stop()
-                    );
-
-            }
-
-        }
-
-        catch (error) {
-
-            console.error(
-                "Save student error:",
-                error
-            );
-
-
-            saveBtn.disabled =
-                false;
-
-
-            setStatus(
-                "Save failed: "
-                + error.message
-            );
-
-        }
-
-    }
-);
-
+});
+
+window.addEventListener("beforeunload", () => {
+    if (stream) stream.getTracks().forEach(track => track.stop());
+});
 </script>
-
 {% endblock %}

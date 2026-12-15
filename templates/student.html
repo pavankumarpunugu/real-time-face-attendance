@@ -1031,225 +1031,71 @@ async function handleQrDetected(token) {
 
 
 /* =========================================================
-   LOAD FACE MODELS
+   SERVER-SIDE FACE VERIFICATION
+   MTCNN detects the face and OpenCV LBPH matches it in Flask.
 ========================================================= */
 
 async function loadFaceModels() {
-
-    if (faceModelsLoaded) {
-        return;
-    }
-
-    if (!window.faceapi) {
-        throw new Error("Face recognition library not available.");
-    }
-
-    setQrStatus("Loading face recognition models...");
-
-    await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
-    await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
-    await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
-
-    faceModelsLoaded = true;
-
+    // Face models run on the Flask server; no browser model download is needed.
+    return true;
 }
-
-
-/* =========================================================
-   LOAD ALL REGISTERED STUDENTS (for a best-match comparison,
-   same approach as admin's Take Attendance page)
-========================================================= */
-
-let allStudents = [];
 
 async function loadOwnEmbeddings() {
-
-    const response = await fetch("/api/recognition-data", {
+    // Verify that the current student has a registered server-side face sample.
+    const response = await fetch("/api/face/registration-status", {
         credentials: "same-origin"
     });
-
-    if (!response.ok) {
-        throw new Error("Unable to load face data.");
-    }
-
     const data = await response.json();
-
-    allStudents = Array.isArray(data) ? data : [];
-
-    const mine = allStudents.find(function(s) {
-        return s.id === CURRENT_STUDENT_ID;
-    });
-
-    if (!mine || !Array.isArray(mine.embeddings) || mine.embeddings.length === 0) {
-        throw new Error("Your face is not registered. Contact admin.");
+    if (!response.ok || !data.registered) {
+        throw new Error(data.error || "Your face is not registered. Contact admin.");
     }
-
 }
-
-
-/* =========================================================
-   FIND BEST MATCHING STUDENT ACROSS EVERYONE
-   (same comparative approach as admin's page)
-========================================================= */
-
-function findBestMatch(descriptor) {
-
-    let bestStudent = null;
-
-    let bestDistance = Infinity;
-
-    for (const student of allStudents) {
-
-        if (!Array.isArray(student.embeddings)) {
-            continue;
-        }
-
-        for (const embedding of student.embeddings) {
-
-            const d = faceDistance(descriptor, embedding);
-
-            if (d < bestDistance) {
-                bestDistance = d;
-                bestStudent = student;
-            }
-
-        }
-
-    }
-
-    return {
-        student: bestStudent,
-        distance: bestDistance
-    };
-
-}
-
 
 /* =========================================================
    FACE SCAN LOOP (QR FLOW)
 ========================================================= */
 
 async function scanFaceForQr() {
-
-    if (phase !== "face" || faceRecognitionRunning) {
-        return;
-    }
-
+    if (phase !== "face" || faceRecognitionRunning) return;
     faceRecognitionRunning = true;
-
     try {
-
         if (qrVideo.readyState < 2 || !qrVideo.videoWidth) {
-
             faceRecognitionRunning = false;
-
-            if (!registerFailedAttempt("Waiting for camera...")) {
-                setTimeout(scanFaceForQr, 500);
-            }
-
+            if (!registerFailedAttempt("Waiting for camera...")) setTimeout(scanFaceForQr, 500);
             return;
-
         }
-
-        const preparedFrame = prepareFaceFrame(qrVideo);
-
-        const detection = await faceapi
-            .detectSingleFace(
-                preparedFrame,
-                new faceapi.TinyFaceDetectorOptions({
-                    inputSize: 320,
-                    scoreThreshold: 0.35
-                })
-            )
-            .withFaceLandmarks()
-            .withFaceDescriptor();
-
-        if (!detection) {
-
-            faceRecognitionRunning = false;
-
-            if (!registerFailedAttempt("No face detected. Move closer and look at the camera.")) {
-                setTimeout(scanFaceForQr, 500);
-            }
-
-            return;
-
-        }
-
-        const descriptor = Array.from(detection.descriptor);
-
-        const match = findBestMatch(descriptor);
-
-        console.log(
-            "Best match:",
-            match.student ? match.student.name : "none",
-            "distance:", match.distance
-        );
-
-        if (
-            match.student &&
-            match.student.id === CURRENT_STUDENT_ID &&
-            match.distance <= MATCH_THRESHOLD
-        ) {
-
+        const canvas = document.createElement("canvas");
+        canvas.width = qrVideo.videoWidth;
+        canvas.height = qrVideo.videoHeight;
+        canvas.getContext("2d").drawImage(qrVideo, 0, 0);
+        const response = await fetch("/api/face/recognize", {
+            method: "POST", credentials: "same-origin",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({frame: canvas.toDataURL("image/jpeg", 0.82)})
+        });
+        const match = await response.json();
+        if (!response.ok) throw new Error(match.error || "Face verification failed.");
+        if (match.matched && Number(match.student_id) === Number(CURRENT_STUDENT_ID)) {
             phase = "done";
-
             setQrStep("done");
-
             faceRecognitionRunning = false;
-
             faceAttemptCount = 0;
-
-            lastMatchDistance = match.distance;
-
             setQrStatus("Face matched. Recording attendance...");
-
             await finishQrAttendance();
-
             return;
-
         }
-
-        if (
-            match.student &&
-            match.student.id !== CURRENT_STUDENT_ID &&
-            match.distance <= MATCH_THRESHOLD
-        ) {
-
-            faceRecognitionRunning = false;
-
-            if (!registerFailedAttempt("This face doesn't match your registered profile. Make sure it's you.")) {
-                setTimeout(scanFaceForQr, 700);
-            }
-
-            return;
-
-        }
-
         faceRecognitionRunning = false;
-
-        if (!registerFailedAttempt("Face not recognized. Make sure it's you and try again.")) {
-            setTimeout(scanFaceForQr, 700);
-        }
-
-    }
-
-    catch (error) {
-
-        console.error("Face verification error:", error);
-
+        const message = match.matched
+            ? "This face belongs to another registered student. Please try again."
+            : "Face not recognized. Look directly at the camera and try again.";
+        if (!registerFailedAttempt(message)) setTimeout(scanFaceForQr, 900);
+    } catch (error) {
+        console.error("Server-side face verification error:", error);
         faceRecognitionRunning = false;
-
-        if (phase === "face") {
-
-            if (!registerFailedAttempt("Recognition error. Trying again...")) {
-                setTimeout(scanFaceForQr, 1000);
-            }
-
+        if (phase === "face" && !registerFailedAttempt(error.message || "Recognition error. Retrying...")) {
+            setTimeout(scanFaceForQr, 1200);
         }
-
     }
-
 }
 
 

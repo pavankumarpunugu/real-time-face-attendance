@@ -28,6 +28,8 @@ from werkzeug.security import (
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 
+from face_engine import prepare_face_samples, recognize_face
+
 
 app = Flask(__name__)
 
@@ -1948,28 +1950,18 @@ def create_student():
         )
     ).strip()
 
-    embeddings = data.get(
-        "embeddings"
-    )
+    face_frames = data.get("face_frames")
 
-    if (
-        not roll_no
-        or not name
-        or not isinstance(
-            embeddings,
-            list
-        )
-        or len(embeddings) < 1
-    ):
+    if not roll_no or not name:
+        return jsonify(ok=False, error="Roll number and name are required."), 400
 
-        return jsonify(
-            ok=False,
-            error=(
-                "Roll number, name and "
-                "at least one face sample "
-                "are required."
-            )
-        ), 400
+    try:
+        face_data = prepare_face_samples(face_frames, minimum=3)
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    except Exception as exc:
+        app.logger.exception("Face enrollment failed")
+        return jsonify(ok=False, error=f"Face enrollment failed: {exc}"), 500
 
     try:
 
@@ -2005,9 +1997,7 @@ def create_student():
                         ""
                     )
                 ).strip(),
-                "f": json.dumps(
-                    embeddings
-                )
+                "f": json.dumps(face_data)
             }
         )
 
@@ -2263,6 +2253,23 @@ def delete_student(student_id):
         ), 400
 
 
+@app.route("/api/face/registration-status")
+@login_required
+def face_registration_status():
+    user = current_user()
+    if user["role"] != "student" or not user["student_id"]:
+        return jsonify(registered=False, error="Student account required."), 403
+    row = q("SELECT face_embeddings FROM students WHERE id=:id", {"id": user["student_id"]}, True, True)
+    if not row:
+        return jsonify(registered=False, error="Student profile not found."), 404
+    try:
+        saved = json.loads(row["face_embeddings"])
+    except (TypeError, ValueError):
+        saved = None
+    registered = isinstance(saved, dict) and saved.get("algorithm") == "opencv-lbph-v1"
+    return jsonify(registered=registered, error=None if registered else "Your face needs to be re-registered by the admin using the Python recognition system.")
+
+
 # =========================================================
 # RECOGNITION DATA
 # =========================================================
@@ -2305,6 +2312,34 @@ def recognition_data():
 
             for r in rows
         ]
+    )
+
+
+# =========================================================
+# SERVER-SIDE FACE RECOGNITION (MTCNN + OPENCV LBPH)
+# =========================================================
+
+@app.route("/api/face/recognize", methods=["POST"])
+@login_required
+def recognize_face_api():
+    data = request.get_json(force=True) or {}
+    rows = q("SELECT id, roll_no, name, face_embeddings FROM students", fetch=True)
+    try:
+        student, distance = recognize_face(data.get("frame"), rows)
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    except Exception as exc:
+        app.logger.exception("Face recognition failed")
+        return jsonify(ok=False, error=f"Face recognition failed: {exc}"), 500
+    if student is None:
+        return jsonify(ok=True, matched=False, distance=round(distance, 2))
+    return jsonify(
+        ok=True,
+        matched=True,
+        student_id=student["id"],
+        name=student["name"],
+        roll_no=student["roll_no"],
+        distance=round(distance, 2)
     )
 
 
@@ -3325,8 +3360,7 @@ def ai_insights():
                 "(last 7 days vs historical average)"
             ),
             "face_model": (
-                "128-dimensional deep face embeddings "
-                "(CNN-based, face-api.js / TensorFlow.js)"
+                "MTCNN face detection with OpenCV LBPH recognition"
             )
         }
     )

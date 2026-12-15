@@ -1,65 +1,59 @@
-# Real-Time Face Recognition Attendance System — Final MVP
+# Real-Time Face Recognition Attendance System
 
-## Features
+Flask-based attendance management application with server-side face detection and recognition.
 
-- Admin login
-- Student login
-- Student profile/dashboard
-- Attendance percentage
-- Attendance history
-- Admin student registration
-- Browser webcam face enrollment
-- Multiple face samples per student
-- Browser-side face recognition using face-api.js
-- Subject management
-- Class/session creation
-- Subject-wise attendance
-- Duplicate attendance prevention per class
-- Admin reports
-- PostgreSQL-ready deployment
-- SQLite fallback for simple testing
+## Main features
 
-## Cloud deployment
+- Admin and student login
+- Student registration and dashboards
+- Face enrollment using camera images
+- Server-side face detection with MTCNN
+- Face matching using OpenCV LBPH
+- QR-code scanning and QR-based attendance flow
+- Subject and class/session management
+- Attendance history and reports
+- SQLAlchemy database access
+- PostgreSQL deployment support and SQLite fallback
 
-The project is designed for a cloud platform such as Render. `render.yaml` defines the web service and a PostgreSQL database.
+## Technology stack
 
-If deploying manually:
-- Build: `pip install -r requirements.txt`
-- Start: `gunicorn app:app`
+- Python, Flask, SQLAlchemy
+- MTCNN for face detection
+- OpenCV-contrib (LBPH) for face matching
+- PostgreSQL / SQLite
+- HTML, CSS, JavaScript
+- qrcode for QR generation
+- jsQR for browser-side QR scanning
+- Gunicorn for production serving
 
-Set these environment variables:
-- `SECRET_KEY`
-- `ADMIN_USER`
-- `ADMIN_PASSWORD`
-- `DATABASE_URL`
+## Deployment on Render
 
-## Default demo admin
+This repository includes `render.yaml` for the Flask web service.
 
-If no admin exists, the application creates one using:
-- username: `admin`
-- password: `admin123`
+1. Create a PostgreSQL database with a provider such as Neon.
+2. Copy its PostgreSQL connection string.
+3. Create a Render Web Service from this GitHub repository.
+4. Set these environment variables in Render:
+   - `SECRET_KEY`: a long random secret
+   - `ADMIN_USER`: desired admin username
+   - `ADMIN_PASSWORD`: a strong admin password
+   - `DATABASE_URL`: the Neon PostgreSQL connection string
+5. Deploy the service.
 
-Change these credentials before real use.
+The included `.python-version` selects Python 3.11.11. The build command installs `requirements.txt`, and Gunicorn starts `app:app`.
 
-## Face recognition
+## Important face-recognition details
 
-The browser loads face-api.js and its model files over HTTPS from the public model repository. During enrollment, 3 face samples are recommended. During attendance, the live face is converted to an embedding and compared against the student's registered samples.
+MTCNN detects and crops faces; it does not identify a person's identity. OpenCV's LBPH face recognizer performs the matching against enrolled face samples.
 
-A basic similarity threshold is used for this MVP. A production biometric attendance system should add liveness/anti-spoofing, stronger authentication, consent/privacy controls, encrypted biometric storage, audit logs, rate limiting, and appropriate data-retention policies.
+Existing face samples created by the earlier browser-based face-api.js implementation are not compatible with the OpenCV LBPH format. Students must be enrolled again using the updated application.
 
-## Student flow
+The LBPH threshold is an initial setting and must be evaluated with real camera images, lighting conditions, and different devices. This project does not implement liveness detection or anti-spoofing and should be treated as a demonstration project, not a secure production biometric system.
 
-1. Admin creates a student.
-2. Student's browser camera captures 3 face samples.
-3. Face embeddings are stored.
-4. A class/session is created for a subject.
-5. Student logs in.
-6. Student chooses the class and clicks Take Attendance.
-7. Webcam opens.
-8. Live face is compared to the registered samples.
-9. If matched, attendance is recorded once for that class.
-10. Student dashboard shows percentage and history.
+## Camera access
 
-## Important
+The browser camera requires HTTPS. Use the HTTPS URL provided by the hosting platform.
 
-The application should be served over HTTPS because browsers generally require a secure context for webcam access. Cloud hosts provide HTTPS on their public domain.
+## Local development
+
+Local setup is optional. Install dependencies from `requirements.txt` and run `flask --app app run` in a Python 3.11 environment.
