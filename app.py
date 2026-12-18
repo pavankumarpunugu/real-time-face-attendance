@@ -1955,18 +1955,24 @@ def create_student():
     if not roll_no or not name:
         return jsonify(ok=False, error="Roll number and name are required."), 400
 
+    password = data.get("password")
+    if not isinstance(password, str) or len(password.strip()) < 12:
+        return jsonify(
+            ok=False,
+            error="A student password of at least 12 characters is required."
+        ), 400
+    password = password.strip()
+
     try:
         face_data = prepare_face_samples(face_frames, minimum=3)
     except ValueError as exc:
         return jsonify(ok=False, error=str(exc)), 400
-    except Exception as exc:
+    except Exception:
         app.logger.exception("Face enrollment failed")
-        return jsonify(ok=False, error=f"Face enrollment failed: {exc}"), 500
-
-    password = data.get("password")
-    if not isinstance(password, str) or not password.strip():
-        return jsonify(ok=False, error="A student password is required."), 400
-    password = password.strip()
+        return jsonify(
+            ok=False,
+            error="Face enrollment failed. Please check the camera samples and try again."
+        ), 400
 
     try:
         # Create the student profile and login account atomically.
