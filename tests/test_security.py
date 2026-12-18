@@ -1,0 +1,162 @@
+"""Security regression tests for the Flask attendance application.
+
+The face engine is stubbed so these tests do not need TensorFlow/OpenCV models.
+"""
+import os
+import sys
+import tempfile
+import types
+import unittest
+from unittest.mock import patch
+
+# Configure an isolated SQLite database before importing the application.
+_db_handle, _db_path = tempfile.mkstemp(prefix="attendance-tests-", suffix=".db")
+os.close(_db_handle)
+os.environ["DATABASE_URL"] = "sqlite:///" + _db_path
+os.environ["SECRET_KEY"] = "test-only-secret-key"
+os.environ["ADMIN_USER"] = "test-admin"
+os.environ["ADMIN_PASSWORD"] = "test-admin-password-123"
+
+# The routes under test do not run face detection. Stub the heavy ML module
+# to keep the CI test job small and deterministic.
+face_engine_stub = types.ModuleType("face_engine")
+face_engine_stub.prepare_face_samples = lambda *args, **kwargs: {}
+face_engine_stub.recognize_face = lambda *args, **kwargs: (None, 0.0)
+sys.modules["face_engine"] = face_engine_stub
+
+import app as attendance_app  # noqa: E402
+
+
+class SecurityRegressionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        attendance_app.app.config.update(
+            TESTING=True,
+            WTF_CSRF_ENABLED=False,
+        )
+        cls.client = attendance_app.app.test_client()
+        admin = attendance_app.q(
+            "SELECT id FROM users WHERE role='admin'",
+            fetch=True,
+            one=True,
+        )
+        cls.admin_id = admin["id"]
+
+    def setUp(self):
+        self.client = attendance_app.app.test_client()
+        self.roll_no = "TEST-" + os.urandom(5).hex()
+        attendance_app.q(
+            """
+            INSERT INTO students(
+                roll_no, name, email, department, face_embeddings
+            ) VALUES (
+                :roll, 'Test Student', 'student@example.test',
+                'Testing', '{}'
+            )
+            """,
+            {"roll": self.roll_no},
+        )
+        student = attendance_app.q(
+            "SELECT id FROM students WHERE roll_no=:roll",
+            {"roll": self.roll_no},
+            fetch=True,
+            one=True,
+        )
+        self.student_id = student["id"]
+        attendance_app.q(
+            """
+            INSERT INTO users(username, password_hash, role, student_id)
+            VALUES (:username, :password, 'student', :student_id)
+            """,
+            {
+                "username": self.roll_no,
+                "password": "test-hash",
+                "student_id": self.student_id,
+            },
+        )
+        user = attendance_app.q(
+            "SELECT id FROM users WHERE username=:username",
+            {"username": self.roll_no},
+            fetch=True,
+            one=True,
+        )
+        self.user_id = user["id"]
+
+    def login_as_student(self):
+        with self.client.session_transaction() as session:
+            session["user_id"] = self.user_id
+
+    def test_logout_rejects_get(self):
+        response = self.client.get("/logout")
+        self.assertEqual(response.status_code, 405)
+
+    def test_logout_rejects_missing_csrf_token(self):
+        self.login_as_student()
+        response = self.client.post("/logout")
+        self.assertEqual(response.status_code, 400)
+
+    def test_logout_rejects_invalid_csrf_token(self):
+        self.login_as_student()
+        with self.client.session_transaction() as session:
+            session["csrf_token"] = "expected-token"
+        response = self.client.post(
+            "/logout",
+            data={"csrf_token": "attacker-token"},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_logout_accepts_valid_csrf_token_and_clears_session(self):
+        self.login_as_student()
+        with self.client.session_transaction() as session:
+            session["csrf_token"] = "valid-test-token"
+        response = self.client.post(
+            "/logout",
+            data={"csrf_token": "valid-test-token"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/login")
+        with self.client.session_transaction() as session:
+            self.assertNotIn("user_id", session)
+
+    def test_recognition_data_requires_admin(self):
+        response = self.client.get("/api/recognition-data")
+        self.assertEqual(response.status_code, 302)
+
+        self.login_as_student()
+        response = self.client.get("/api/recognition-data")
+        self.assertEqual(response.status_code, 302)
+
+    def test_admin_can_access_recognition_data(self):
+        with self.client.session_transaction() as session:
+            session["user_id"] = self.admin_id
+        response = self.client.get("/api/recognition-data")
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response.get_json(), list)
+
+    def test_student_recognition_does_not_disclose_another_student(self):
+        self.login_as_student()
+        other_student = {
+            "id": self.student_id + 1000,
+            "name": "Other Student",
+            "roll_no": "OTHER-ROLL",
+        }
+        with patch.object(
+            attendance_app,
+            "recognize_face",
+            return_value=(other_student, 12.5),
+        ):
+            response = self.client.post(
+                "/api/face/recognize",
+                json={"frame": "test-frame"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertFalse(payload["matched"])
+        self.assertNotIn("student_id", payload)
+        self.assertNotIn("name", payload)
+        self.assertNotIn("roll_no", payload)
+
+
+if __name__ == "__main__":
+    unittest.main()
