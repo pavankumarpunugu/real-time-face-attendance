@@ -1828,27 +1828,28 @@ def delete_holiday(
     holiday_id
 ):
 
-    result = q(
-        """
-        DELETE FROM holidays
-        WHERE id=:id
-        """,
-        {
-            "id": holiday_id
-        }
-    )
-
-    if result.rowcount == 0:
+    try:
+        with engine.begin() as conn:
+            result = conn.execute(
+                text("DELETE FROM holidays WHERE id=:id"),
+                {"id": holiday_id}
+            )
+            if result.rowcount == 0:
+                return jsonify(
+                    ok=False,
+                    error="Holiday not found."
+                ), 404
 
         return jsonify(
+            ok=True,
+            message="Holiday removed successfully."
+        )
+    except Exception:
+        app.logger.exception("Holiday deletion failed")
+        return jsonify(
             ok=False,
-            error="Holiday not found."
-        ), 404
-
-    return jsonify(
-        ok=True,
-        message="Holiday removed successfully."
-    )
+            error="Holiday could not be deleted. Please try again."
+        ), 500
 
 
 # =========================================================
