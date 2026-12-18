@@ -180,10 +180,19 @@ class SecurityRegressionTests(unittest.TestCase):
 
     def test_student_delete_error_does_not_expose_database_details(self):
         self.login_as_admin()
+        original_begin = attendance_app.engine.begin
+        begin_calls = {"count": 0}
+
+        def fail_on_delete_transaction(*args, **kwargs):
+            begin_calls["count"] += 1
+            if begin_calls["count"] == 3:
+                raise RuntimeError("database connection secret")
+            return original_begin(*args, **kwargs)
+
         with patch.object(
             attendance_app.engine,
             "begin",
-            side_effect=RuntimeError("database connection secret"),
+            side_effect=fail_on_delete_transaction,
         ):
             response = self.client.delete(
                 f"/api/students/{self.student_id}"
