@@ -2314,9 +2314,12 @@ def recognize_face_api():
         student, distance = recognize_face(data.get("frame"), rows)
     except ValueError as exc:
         return jsonify(ok=False, error=str(exc)), 400
-    except Exception as exc:
+    except Exception:
         app.logger.exception("Face recognition failed")
-        return jsonify(ok=False, error=f"Face recognition failed: {exc}"), 500
+        return jsonify(
+            ok=False,
+            error="Face recognition failed. Please try again."
+        ), 500
     if student is None:
         return jsonify(ok=True, matched=False, distance=round(distance, 2))
 
