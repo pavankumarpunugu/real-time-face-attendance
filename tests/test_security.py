@@ -178,6 +178,28 @@ class SecurityRegressionTests(unittest.TestCase):
         )
         self.assertNotIn("database password leaked", response.get_data(as_text=True))
 
+    def test_student_delete_error_does_not_expose_database_details(self):
+        self.login_as_admin()
+        with patch.object(
+            attendance_app.engine,
+            "begin",
+            side_effect=RuntimeError("database connection secret"),
+        ):
+            response = self.client.delete(
+                f"/api/students/{self.student_id}"
+            )
+
+        self.assertEqual(response.status_code, 500)
+        payload = response.get_json()
+        self.assertEqual(
+            payload["error"],
+            "Student deletion failed. No records were removed."
+        )
+        self.assertNotIn(
+            "database connection secret",
+            response.get_data(as_text=True),
+        )
+
     def login_as_admin(self):
         with self.client.session_transaction() as session:
             session["user_id"] = self.admin_id
