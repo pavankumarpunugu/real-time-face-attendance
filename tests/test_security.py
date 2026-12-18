@@ -158,5 +158,64 @@ class SecurityRegressionTests(unittest.TestCase):
         self.assertNotIn("roll_no", payload)
 
 
+    def login_as_admin(self):
+        with self.client.session_transaction() as session:
+            session["user_id"] = self.admin_id
+
+    def test_student_registration_rejects_missing_password(self):
+        self.login_as_admin()
+        with patch.object(attendance_app, "prepare_face_samples") as prepare:
+            response = self.client.post(
+                "/api/students",
+                json={"roll_no": "NEW-" + os.urandom(4).hex(), "name": "New Student"},
+            )
+        self.assertEqual(response.status_code, 400)
+        prepare.assert_not_called()
+
+    def test_student_registration_rejects_short_password(self):
+        self.login_as_admin()
+        with patch.object(attendance_app, "prepare_face_samples") as prepare:
+            response = self.client.post(
+                "/api/students",
+                json={
+                    "roll_no": "NEW-" + os.urandom(4).hex(),
+                    "name": "New Student",
+                    "password": "short",
+                },
+            )
+        self.assertEqual(response.status_code, 400)
+        prepare.assert_not_called()
+
+    def test_student_registration_rolls_back_profile_if_login_insert_fails(self):
+        self.login_as_admin()
+        new_roll = "ROLLBACK-" + os.urandom(4).hex()
+        # Reserve the username first, forcing the second insert in the
+        # registration transaction to fail after the student insert.
+        attendance_app.q(
+            """
+            INSERT INTO users(username, password_hash, role, student_id)
+            VALUES (:username, 'reserved-hash', 'student', :student_id)
+            """,
+            {"username": new_roll, "student_id": self.student_id},
+        )
+        response = self.client.post(
+            "/api/students",
+            json={
+                "roll_no": new_roll,
+                "name": "Rollback Student",
+                "password": "valid-password-123",
+                "face_frames": ["sample-1", "sample-2", "sample-3"],
+            },
+        )
+        self.assertEqual(response.status_code, 409)
+        student = attendance_app.q(
+            "SELECT id FROM students WHERE roll_no=:roll",
+            {"roll": new_roll},
+            fetch=True,
+            one=True,
+        )
+        self.assertIsNone(student)
+
+
 if __name__ == "__main__":
     unittest.main()
