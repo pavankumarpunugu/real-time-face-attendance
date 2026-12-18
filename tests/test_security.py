@@ -158,6 +158,26 @@ class SecurityRegressionTests(unittest.TestCase):
         self.assertNotIn("roll_no", payload)
 
 
+    def test_face_recognition_error_does_not_expose_internal_details(self):
+        self.login_as_student()
+        with patch.object(
+            attendance_app,
+            "recognize_face",
+            side_effect=RuntimeError("database password leaked"),
+        ):
+            response = self.client.post(
+                "/api/face/recognize",
+                json={"frame": "test-frame"},
+            )
+
+        self.assertEqual(response.status_code, 500)
+        payload = response.get_json()
+        self.assertEqual(
+            payload["error"],
+            "Face recognition failed. Please try again."
+        )
+        self.assertNotIn("database password leaked", response.get_data(as_text=True))
+
     def login_as_admin(self):
         with self.client.session_transaction() as session:
             session["user_id"] = self.admin_id
