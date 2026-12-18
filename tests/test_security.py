@@ -519,6 +519,21 @@ class SecurityRegressionTests(unittest.TestCase):
             )["count"]
             self.assertEqual(count, 0, f"Expected no related rows in {table}")
 
+    def test_holiday_deletion_returns_not_found_for_unknown_id(self):
+        self.login_as_admin()
+        response = self.client.delete("/api/holidays/999999")
+        self.assertEqual(response.status_code, 404)
+
+    def test_class_deletion_returns_not_found_for_unknown_id(self):
+        self.login_as_admin()
+        response = self.client.delete("/classes/999999")
+        self.assertEqual(response.status_code, 404)
+
+    def test_subject_deletion_returns_not_found_for_unknown_id(self):
+        self.login_as_admin()
+        response = self.client.delete("/subjects/999999")
+        self.assertEqual(response.status_code, 404)
+
     def login_as_admin(self):
         with self.client.session_transaction() as session:
             session["user_id"] = self.admin_id
