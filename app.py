@@ -270,6 +270,14 @@ def init_db():
 
         if count == 0:
 
+            admin_password = os.environ.get("ADMIN_PASSWORD")
+            if not admin_password:
+                raise RuntimeError(
+                    "ADMIN_PASSWORD must be configured before the first admin account is created."
+                )
+            if len(admin_password) < 12:
+                raise RuntimeError("ADMIN_PASSWORD must contain at least 12 characters.")
+
             conn.execute(
                 text(
                     """
@@ -286,16 +294,8 @@ def init_db():
                     """
                 ),
                 {
-                    "u": os.environ.get(
-                        "ADMIN_USER",
-                        "admin"
-                    ),
-                    "p": generate_password_hash(
-                        os.environ.get(
-                            "ADMIN_PASSWORD",
-                            "admin123"
-                        )
-                    )
+                    "u": os.environ.get("ADMIN_USER", "admin"),
+                    "p": generate_password_hash(admin_password)
                 }
             )
 
@@ -670,7 +670,7 @@ def admin_dashboard():
         fetch=True
     )
 
-    today = str(date.today())
+    today = today_string()
 
     present_today = q(
         """
@@ -1932,9 +1932,9 @@ def delete_class(class_id):
 @admin_required
 def create_student():
 
-    data = request.get_json(
-        force=True
-    )
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
     roll_no = str(
         data.get(
@@ -1963,106 +1963,62 @@ def create_student():
         app.logger.exception("Face enrollment failed")
         return jsonify(ok=False, error=f"Face enrollment failed: {exc}"), 500
 
+    password = data.get("password")
+    if not isinstance(password, str) or not password.strip():
+        return jsonify(ok=False, error="A student password is required."), 400
+    password = password.strip()
+
     try:
-
-        q(
-            """
-            INSERT INTO students(
-                roll_no,
-                name,
-                email,
-                department,
-                face_embeddings
-            )
-            VALUES(
-                :r,
-                :n,
-                :e,
-                :d,
-                :f
-            )
-            """,
-            {
-                "r": roll_no,
-                "n": name,
-                "e": str(
-                    data.get(
-                        "email",
-                        ""
+        # Create the student profile and login account atomically.
+        # If either insert fails, the transaction rolls back both records.
+        with engine.begin() as conn:
+            result = conn.execute(
+                text("""
+                    INSERT INTO students(
+                        roll_no, name, email, department, face_embeddings
                     )
-                ).strip(),
-                "d": str(
-                    data.get(
-                        "department",
-                        ""
+                    VALUES (:r, :n, :e, :d, :f)
+                    RETURNING id
+                """),
+                {
+                    "r": roll_no,
+                    "n": name,
+                    "e": str(data.get("email", "")).strip(),
+                    "d": str(data.get("department", "")).strip(),
+                    "f": json.dumps(face_data)
+                }
+            )
+            sid = result.scalar_one()
+            conn.execute(
+                text("""
+                    INSERT INTO users(
+                        username, password_hash, role, student_id
                     )
-                ).strip(),
-                "f": json.dumps(face_data)
-            }
-        )
-
-        sid = q(
-            """
-            SELECT id
-            FROM students
-            WHERE roll_no=:r
-            """,
-            {
-                "r": roll_no
-            },
-            True,
-            True
-        )["id"]
-
+                    VALUES (:u, :p, 'student', :sid)
+                """),
+                {
+                    "u": roll_no,
+                    "p": generate_password_hash(password),
+                    "sid": sid
+                }
+            )
     except IntegrityError:
-
         return jsonify(
             ok=False,
-            error=(
-                "Roll number already exists."
-            )
+            error="A student or login account with this roll number already exists."
         ), 409
-
-    password = (
-        data.get("password")
-        or "student123"
-    )
-
-    try:
-
-        q(
-            """
-            INSERT INTO users(
-                username,
-                password_hash,
-                role,
-                student_id
-            )
-            VALUES(
-                :u,
-                :p,
-                'student',
-                :sid
-            )
-            """,
-            {
-                "u": roll_no,
-                "p": generate_password_hash(
-                    password
-                ),
-                "sid": sid
-            }
-        )
-
-    except IntegrityError:
-
-        pass
+    except Exception:
+        app.logger.exception("Student and login account creation failed")
+        return jsonify(
+            ok=False,
+            error="Student registration failed. No records were saved."
+        ), 500
 
     return jsonify(
         ok=True,
         student_id=sid,
-        login_username=roll_no,
-        temporary_password=password
+        login_username=roll_no
+    )
     )
 
 
@@ -2277,7 +2233,7 @@ def face_registration_status():
 @app.route(
     "/api/recognition-data"
 )
-@login_required
+@admin_required
 def recognition_data():
 
     rows = q(
@@ -2333,6 +2289,20 @@ def recognize_face_api():
         return jsonify(ok=False, error=f"Face recognition failed: {exc}"), 500
     if student is None:
         return jsonify(ok=True, matched=False, distance=round(distance, 2))
+
+    user = current_user()
+    if user["role"] == "student":
+        # Student sessions may verify only their own face. Do not disclose
+        # another student's identity through the recognition endpoint.
+        if int(student["id"]) != int(user["student_id"] or 0):
+            return jsonify(ok=True, matched=False, distance=round(distance, 2))
+        return jsonify(
+            ok=True,
+            matched=True,
+            student_id=user["student_id"],
+            distance=round(distance, 2)
+        )
+
     return jsonify(
         ok=True,
         matched=True,
@@ -3593,7 +3563,7 @@ def qr_mark_attendance():
 
     now = india_now().replace(tzinfo=None)
 
-    if now > expires_at:
+    if now >= expires_at:
 
         return jsonify(
             ok=False,
@@ -3640,6 +3610,24 @@ def qr_mark_attendance():
             ok=False,
             error="Student or class not found."
         ), 404
+
+    # Validate the actual class window as well as token expiry. This prevents
+    # an otherwise-live token from being reused before/after its class.
+    if str(class_info["class_date"])[:10] != today_string():
+        return jsonify(
+            ok=False,
+            error="This QR code is not valid for today's class."
+        ), 400
+
+    class_start = parse_class_start(class_info)
+    class_end = class_start + timedelta(
+        minutes=int(class_info["duration_minutes"] or 60)
+    )
+    if now < class_start or now >= class_end:
+        return jsonify(
+            ok=False,
+            error="The class is not currently in session."
+        ), 400
 
     try:
 
