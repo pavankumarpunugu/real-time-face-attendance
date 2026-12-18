@@ -270,6 +270,14 @@ def init_db():
 
         if count == 0:
 
+            admin_password = os.environ.get("ADMIN_PASSWORD")
+            if not admin_password:
+                raise RuntimeError(
+                    "ADMIN_PASSWORD must be configured before the first admin account is created."
+                )
+            if len(admin_password) < 12:
+                raise RuntimeError("ADMIN_PASSWORD must contain at least 12 characters.")
+
             conn.execute(
                 text(
                     """
@@ -286,16 +294,8 @@ def init_db():
                     """
                 ),
                 {
-                    "u": os.environ.get(
-                        "ADMIN_USER",
-                        "admin"
-                    ),
-                    "p": generate_password_hash(
-                        os.environ.get(
-                            "ADMIN_PASSWORD",
-                            "admin123"
-                        )
-                    )
+                    "u": os.environ.get("ADMIN_USER", "admin"),
+                    "p": generate_password_hash(admin_password)
                 }
             )
 
@@ -508,11 +508,23 @@ def current_user():
     )
 
 
+def get_csrf_token():
+
+    token = session.get("csrf_token")
+
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["csrf_token"] = token
+
+    return token
+
+
 @app.context_processor
 def inject_current_user():
 
     return {
-        "current_user": current_user
+        "current_user": current_user,
+        "csrf_token": get_csrf_token
     }
 
 
@@ -636,14 +648,25 @@ def login():
     )
 
 
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
 def logout():
+
+    submitted_token = request.form.get("csrf_token", "")
+    session_token = session.get("csrf_token", "")
+
+    if (
+        not session_token
+        or not submitted_token
+        or not secrets.compare_digest(
+            submitted_token,
+            session_token
+        )
+    ):
+        return "Invalid or missing CSRF token.", 400
 
     session.clear()
 
-    return redirect(
-        url_for("login")
-        )
+    return redirect(url_for("login"))
 # =========================================================
 # ADMIN DASHBOARD
 # =========================================================
@@ -670,7 +693,7 @@ def admin_dashboard():
         fetch=True
     )
 
-    today = str(date.today())
+    today = today_string()
 
     present_today = q(
         """
@@ -975,7 +998,6 @@ def reports():
             continue
 
         if d["status"] == "Present":
-
             students[sid]["total_classes"] += 1
 
             students[sid]["present"] += 1
@@ -1080,9 +1102,9 @@ def reports():
 @admin_required
 def create_subject():
 
-    data = request.get_json(
-        force=True
-    ) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
     code = str(
         data.get("code", "")
@@ -1159,9 +1181,9 @@ def create_subject():
 @admin_required
 def edit_subject(subject_id):
 
-    data = request.get_json(
-        force=True
-    )
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
     code = str(
         data.get("code", "")
@@ -1230,73 +1252,57 @@ def edit_subject(subject_id):
 def delete_subject(subject_id):
 
     subject = q(
-        """
-        SELECT *
-        FROM subjects
-        WHERE id=:id
-        """,
+        "SELECT id FROM subjects WHERE id=:id",
         {"id": subject_id},
         True,
         True
     )
-
     if not subject:
-
-        return jsonify(
-            ok=False,
-            error="Subject not found."
-        ), 404
+        return jsonify(ok=False, error="Subject not found."), 404
 
     try:
-
-        q(
-            """
-            DELETE FROM attendance
-            WHERE class_id IN (
-                SELECT id
-                FROM classes
-                WHERE subject_id=:sid
+        with engine.begin() as conn:
+            conn.execute(
+                text("""
+                    DELETE FROM attendance
+                    WHERE class_id IN (
+                        SELECT id FROM classes WHERE subject_id=:sid
+                    )
+                """),
+                {"sid": subject_id}
             )
-            """,
-            {
-                "sid": subject_id
-            }
-        )
-
-        q(
-            """
-            DELETE FROM classes
-            WHERE subject_id=:sid
-            """,
-            {
-                "sid": subject_id
-            }
-        )
-
-        q(
-            """
-            DELETE FROM subjects
-            WHERE id=:id
-            """,
-            {
-                "id": subject_id
-            }
-        )
-
+            conn.execute(
+                text("""
+                    DELETE FROM qr_tokens
+                    WHERE class_id IN (
+                        SELECT id FROM classes WHERE subject_id=:sid
+                    )
+                """),
+                {"sid": subject_id}
+            )
+            conn.execute(
+                text("DELETE FROM classes WHERE subject_id=:sid"),
+                {"sid": subject_id}
+            )
+            conn.execute(
+                text("DELETE FROM class_schedules WHERE subject_id=:sid"),
+                {"sid": subject_id}
+            )
+            conn.execute(
+                text("DELETE FROM subjects WHERE id=:id"),
+                {"id": subject_id}
+            )
         return jsonify(
             ok=True,
-            message=(
-                "Subject, class sessions and "
-                "attendance records deleted."
-            )
+            message="Subject, schedules, class sessions and related records deleted."
         )
-
-    except Exception as e:
-
+    except Exception:
+        app.logger.exception("Subject deletion failed")
         return jsonify(
             ok=False,
-            error=str(e)
-        ), 400
+            error="Subject could not be deleted. Please try again."
+        ), 500
+
 # =========================================================
 # DAILY TIMETABLE
 # =========================================================
@@ -1308,9 +1314,9 @@ def delete_subject(subject_id):
 @admin_required
 def create_class():
 
-    data = request.get_json(
-        force=True
-    ) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
     try:
 
@@ -1502,9 +1508,9 @@ def edit_class_schedule(
     schedule_id
 ):
 
-    data = request.get_json(
-        force=True
-    ) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
     try:
 
@@ -1733,9 +1739,9 @@ def api_holidays():
 @admin_required
 def create_holiday():
 
-    data = request.get_json(
-        force=True
-    ) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
     holiday_date = str(
         data.get(
@@ -1822,27 +1828,28 @@ def delete_holiday(
     holiday_id
 ):
 
-    result = q(
-        """
-        DELETE FROM holidays
-        WHERE id=:id
-        """,
-        {
-            "id": holiday_id
-        }
-    )
-
-    if result.rowcount == 0:
+    try:
+        with engine.begin() as conn:
+            result = conn.execute(
+                text("DELETE FROM holidays WHERE id=:id"),
+                {"id": holiday_id}
+            )
+            if result.rowcount == 0:
+                return jsonify(
+                    ok=False,
+                    error="Holiday not found."
+                ), 404
 
         return jsonify(
+            ok=True,
+            message="Holiday removed successfully."
+        )
+    except Exception:
+        app.logger.exception("Holiday deletion failed")
+        return jsonify(
             ok=False,
-            error="Holiday not found."
-        ), 404
-
-    return jsonify(
-        ok=True,
-        message="Holiday removed successfully."
-    )
+            error="Holiday could not be deleted. Please try again."
+        ), 500
 
 
 # =========================================================
@@ -1857,70 +1864,39 @@ def delete_holiday(
 def delete_class(class_id):
 
     class_info = q(
-        """
-        SELECT
-            c.id,
-            s.code,
-            c.class_date
-        FROM classes c
-        JOIN subjects s
-            ON s.id=c.subject_id
-        WHERE c.id=:id
-        """,
-        {
-            "id": class_id
-        },
+        "SELECT id FROM classes WHERE id=:id",
+        {"id": class_id},
         True,
         True
     )
-
     if not class_info:
-
-        return jsonify(
-            ok=False,
-            error=(
-                "Class session "
-                "not found."
-            )
-        ), 404
+        return jsonify(ok=False, error="Class session not found."), 404
 
     try:
-
-        q(
-            """
-            DELETE FROM attendance
-            WHERE class_id=:cid
-            """,
-            {
-                "cid": class_id
-            }
-        )
-
-        q(
-            """
-            DELETE FROM classes
-            WHERE id=:id
-            """,
-            {
-                "id": class_id
-            }
-        )
-
+        with engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM attendance WHERE class_id=:cid"),
+                {"cid": class_id}
+            )
+            conn.execute(
+                text("DELETE FROM qr_tokens WHERE class_id=:cid"),
+                {"cid": class_id}
+            )
+            conn.execute(
+                text("DELETE FROM classes WHERE id=:id"),
+                {"id": class_id}
+            )
         return jsonify(
             ok=True,
-            message=(
-                "Class session and its "
-                "attendance records "
-                "deleted."
-            )
+            message="Class session and its related attendance and QR records deleted."
         )
-
-    except Exception as e:
-
+    except Exception:
+        app.logger.exception("Class session deletion failed")
         return jsonify(
             ok=False,
-            error=str(e)
-        ), 400
+            error="Class session could not be deleted. Please try again."
+        ), 500
+
 # =========================================================
 # CREATE STUDENT
 # =========================================================
@@ -1932,9 +1908,9 @@ def delete_class(class_id):
 @admin_required
 def create_student():
 
-    data = request.get_json(
-        force=True
-    )
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
     roll_no = str(
         data.get(
@@ -1955,114 +1931,74 @@ def create_student():
     if not roll_no or not name:
         return jsonify(ok=False, error="Roll number and name are required."), 400
 
+    password = data.get("password")
+    if not isinstance(password, str) or len(password.strip()) < 12:
+        return jsonify(
+            ok=False,
+            error="A student password of at least 12 characters is required."
+        ), 400
+    password = password.strip()
+
     try:
         face_data = prepare_face_samples(face_frames, minimum=3)
     except ValueError as exc:
         return jsonify(ok=False, error=str(exc)), 400
-    except Exception as exc:
+    except Exception:
         app.logger.exception("Face enrollment failed")
-        return jsonify(ok=False, error=f"Face enrollment failed: {exc}"), 500
-
-    try:
-
-        q(
-            """
-            INSERT INTO students(
-                roll_no,
-                name,
-                email,
-                department,
-                face_embeddings
-            )
-            VALUES(
-                :r,
-                :n,
-                :e,
-                :d,
-                :f
-            )
-            """,
-            {
-                "r": roll_no,
-                "n": name,
-                "e": str(
-                    data.get(
-                        "email",
-                        ""
-                    )
-                ).strip(),
-                "d": str(
-                    data.get(
-                        "department",
-                        ""
-                    )
-                ).strip(),
-                "f": json.dumps(face_data)
-            }
-        )
-
-        sid = q(
-            """
-            SELECT id
-            FROM students
-            WHERE roll_no=:r
-            """,
-            {
-                "r": roll_no
-            },
-            True,
-            True
-        )["id"]
-
-    except IntegrityError:
-
         return jsonify(
             ok=False,
-            error=(
-                "Roll number already exists."
+            error="Face enrollment failed. Please check the camera samples and try again."
+        ), 400
+
+    try:        # Create the student profile and login account atomically.
+        # If either insert fails, the transaction rolls back both records.
+        with engine.begin() as conn:
+            result = conn.execute(
+                text("""
+                    INSERT INTO students(
+                        roll_no, name, email, department, face_embeddings
+                    )
+                    VALUES (:r, :n, :e, :d, :f)
+                    RETURNING id
+                """),
+                {
+                    "r": roll_no,
+                    "n": name,
+                    "e": str(data.get("email", "")).strip(),
+                    "d": str(data.get("department", "")).strip(),
+                    "f": json.dumps(face_data)
+                }
             )
-        ), 409
-
-    password = (
-        data.get("password")
-        or "student123"
-    )
-
-    try:
-
-        q(
-            """
-            INSERT INTO users(
-                username,
-                password_hash,
-                role,
-                student_id
+            sid = result.scalar_one()
+            conn.execute(
+                text("""
+                    INSERT INTO users(
+                        username, password_hash, role, student_id
+                    )
+                    VALUES (:u, :p, 'student', :sid)
+                """),
+                {
+                    "u": roll_no,
+                    "p": generate_password_hash(password),
+                    "sid": sid
+                }
             )
-            VALUES(
-                :u,
-                :p,
-                'student',
-                :sid
-            )
-            """,
-            {
-                "u": roll_no,
-                "p": generate_password_hash(
-                    password
-                ),
-                "sid": sid
-            }
-        )
-
     except IntegrityError:
-
-        pass
+        return jsonify(
+            ok=False,
+            error="A student or login account with this roll number already exists."
+        ), 409
+    except Exception:
+        app.logger.exception("Student and login account creation failed")
+        return jsonify(
+            ok=False,
+            error="Student registration failed. No records were saved."
+        ), 500
 
     return jsonify(
         ok=True,
         student_id=sid,
-        login_username=roll_no,
-        temporary_password=password
+        login_username=roll_no
     )
 
 
@@ -2077,103 +2013,83 @@ def create_student():
 @admin_required
 def edit_student(student_id):
 
-    data = request.get_json(
-        force=True
-    )
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
-    name = str(
-        data.get(
-            "name",
-            ""
-        )
-    ).strip()
+    password = data.get("password", "")
+    if password and (
+        not isinstance(password, str) or len(password.strip()) < 12
+    ):
+        return jsonify(
+            ok=False,
+            error="Password must be at least 12 characters long."
+        ), 400
+    password = password.strip() if isinstance(password, str) else ""
 
-    email = str(
-        data.get(
-            "email",
-            ""
-        )
-    ).strip()
-
-    department = str(
-        data.get(
-            "department",
-            ""
-        )
-    ).strip()
+    name = str(data.get("name", "")).strip()
+    email = str(data.get("email", "")).strip()
+    department = str(data.get("department", "")).strip()
 
     if not name:
-
         return jsonify(
             ok=False,
-            error=(
-                "Student name "
-                "is required."
-            )
+            error="Student name is required."
         ), 400
 
-    student = q(
-        """
-        SELECT *
-        FROM students
-        WHERE id=:id
-        """,
-        {
-            "id": student_id
-        },
-        True,
-        True
-    )
+    try:
+        # Keep profile and credential changes in one transaction.
+        with engine.begin() as conn:
+            student = conn.execute(
+                text("SELECT id FROM students WHERE id=:id"),
+                {"id": student_id},
+            ).mappings().first()
 
-    if not student:
+            if not student:
+                return jsonify(
+                    ok=False,
+                    error="Student not found."
+                ), 404
+
+            conn.execute(
+                text("""
+                    UPDATE students
+                    SET name=:name, email=:email, department=:department
+                    WHERE id=:id
+                """),
+                {
+                    "name": name,
+                    "email": email,
+                    "department": department,
+                    "id": student_id,
+                },
+            )
+
+            if password:
+                conn.execute(
+                    text("""
+                        UPDATE users
+                        SET password_hash=:password_hash
+                        WHERE student_id=:student_id
+                    """),
+                    {
+                        "password_hash": generate_password_hash(password),
+                        "student_id": student_id,
+                    },
+                )
 
         return jsonify(
-            ok=False,
-            error="Student not found."
-        ), 404
-
-    q(
-        """
-        UPDATE students
-        SET
-            name=:name,
-            email=:email,
-            department=:department
-        WHERE id=:id
-        """,
-        {
-            "name": name,
-            "email": email,
-            "department": department,
-            "id": student_id
-        }
-    )
-
-    password = data.get(
-        "password",
-        ""
-    ).strip()
-
-    if password:
-
-        q(
-            """
-            UPDATE users
-            SET password_hash=:p
-            WHERE student_id=:sid
-            """,
-            {
-                "p": generate_password_hash(
-                    password
-                ),
-                "sid": student_id
-            }
+            ok=True,
+            message="Student updated successfully."
         )
 
-    return jsonify(
-        ok=True,
-        message="Student updated successfully."
-    )
+    except Exception:
+        app.logger.exception("Student update failed")
+        return jsonify(
+            ok=False,
+            error="Student update failed. No changes were saved."
+        ), 500
+
 # =========================================================
 # DELETE STUDENT
 # =========================================================
@@ -2206,51 +2122,33 @@ def delete_student(student_id):
         ), 404
 
     try:
-
-        q(
-            """
-            DELETE FROM attendance
-            WHERE student_id=:sid
-            """,
-            {
-                "sid": student_id
-            }
-        )
-
-        q(
-            """
-            DELETE FROM users
-            WHERE student_id=:sid
-            """,
-            {
-                "sid": student_id
-            }
-        )
-
-        q(
-            """
-            DELETE FROM students
-            WHERE id=:sid
-            """,
-            {
-                "sid": student_id
-            }
-        )
+        # Delete related records atomically. If any delete fails, all changes
+        # are rolled back so the student account cannot be left partially removed.
+        with engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM attendance WHERE student_id=:sid"),
+                {"sid": student_id},
+            )
+            conn.execute(
+                text("DELETE FROM users WHERE student_id=:sid"),
+                {"sid": student_id},
+            )
+            conn.execute(
+                text("DELETE FROM students WHERE id=:sid"),
+                {"sid": student_id},
+            )
 
         return jsonify(
             ok=True,
-            message=(
-                f"Student {student['name']} "
-                "deleted successfully."
-            )
+            message=f"Student {student['name']} deleted successfully."
         )
 
-    except Exception as e:
-
+    except Exception:
+        app.logger.exception("Student deletion failed")
         return jsonify(
             ok=False,
-            error=str(e)
-        ), 400
+            error="Student deletion failed. No records were removed."
+        ), 500
 
 
 @app.route("/api/face/registration-status")
@@ -2277,7 +2175,7 @@ def face_registration_status():
 @app.route(
     "/api/recognition-data"
 )
-@login_required
+@admin_required
 def recognition_data():
 
     rows = q(
@@ -2328,11 +2226,28 @@ def recognize_face_api():
         student, distance = recognize_face(data.get("frame"), rows)
     except ValueError as exc:
         return jsonify(ok=False, error=str(exc)), 400
-    except Exception as exc:
+    except Exception:
         app.logger.exception("Face recognition failed")
-        return jsonify(ok=False, error=f"Face recognition failed: {exc}"), 500
+        return jsonify(
+            ok=False,
+            error="Face recognition failed. Please try again."
+        ), 500
     if student is None:
         return jsonify(ok=True, matched=False, distance=round(distance, 2))
+
+    user = current_user()
+    if user["role"] == "student":
+        # Student sessions may verify only their own face. Do not disclose
+        # another student's identity through the recognition endpoint.
+        if int(student["id"]) != int(user["student_id"] or 0):
+            return jsonify(ok=True, matched=False, distance=round(distance, 2))
+        return jsonify(
+            ok=True,
+            matched=True,
+            student_id=user["student_id"],
+            distance=round(distance, 2)
+        )
+
     return jsonify(
         ok=True,
         matched=True,
@@ -2354,39 +2269,24 @@ def recognize_face_api():
 @admin_required
 def mark_attendance():
 
-    data = request.get_json(
-        force=True
-    )
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
-    student_id = int(
-        data.get(
-            "student_id",
-            0
-        )
-    )
-
-    class_id = int(
-        data.get(
-            "class_id",
-            0
-        )
-    )
-
-    u = current_user()
-
-    if (
-        u["role"] == "student"
-        and u["student_id"]
-        != student_id
-    ):
-
+    try:
+        student_id = int(data.get("student_id", 0))
+        class_id = int(data.get("class_id", 0))
+    except (TypeError, ValueError):
         return jsonify(
             ok=False,
-            error=(
-                "You can only mark "
-                "your own attendance."
-            )
-        ), 403
+            error="Student ID and class ID must be valid integers."
+        ), 400
+
+    if student_id <= 0 or class_id <= 0:
+        return jsonify(
+            ok=False,
+            error="A valid student ID and class ID are required."
+        ), 400
 
     student = q(
         """
@@ -2549,20 +2449,22 @@ def mark_attendance():
         )
 
     except IntegrityError:
-
+        # The database UNIQUE(student_id, class_id) constraint is the
+        # concurrency-safe guard against duplicate attendance submissions.
         return jsonify(
             ok=True,
             already=True,
-            message=(
-                "Attendance already "
-                "marked for this class."
-            ),
+            message="Attendance already marked for this class.",
             student=student["name"],
             roll_no=student["roll_no"],
-            subject=class_info[
-                "subject_name"
-            ]
-    )
+            subject=class_info["subject_name"],
+        )
+    except Exception:
+        app.logger.exception("Attendance marking failed")
+        return jsonify(
+            ok=False,
+            error="Attendance could not be recorded. Please try again."
+        ), 500
 # =========================================================
 # CLASSES API
 # =========================================================
@@ -2860,32 +2762,32 @@ def api_attendance():
 @admin_required
 def override_attendance():
 
-    data = request.get_json(force=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
-    student_id = int(
-        data.get("student_id", 0)
-    )
-
-    class_id = int(
-        data.get("class_id", 0)
-    )
-
-    status = (
-        data.get("status") or ""
-    ).strip()
-
-    if status not in (
-        "Present",
-        "Absent"
-    ):
-
+    try:
+        student_id = int(data.get("student_id", 0))
+        class_id = int(data.get("class_id", 0))
+    except (TypeError, ValueError):
         return jsonify(
             ok=False,
-            error=(
-                "Status must be "
-                "Present or Absent."
-            )
+            error="Student ID and class ID must be valid integers."
         ), 400
+
+    if student_id <= 0 or class_id <= 0:
+        return jsonify(
+            ok=False,
+            error="A valid student ID and class ID are required."
+        ), 400
+
+    status = data.get("status")
+    if not isinstance(status, str) or status.strip() not in ("Present", "Absent"):
+        return jsonify(
+            ok=False,
+            error="Status must be Present or Absent."
+        ), 400
+    status = status.strip()
 
     student = q(
         "SELECT id FROM students WHERE id=:id",
@@ -2893,7 +2795,6 @@ def override_attendance():
         True,
         True
     )
-
     class_info = q(
         "SELECT id FROM classes WHERE id=:id",
         {"id": class_id},
@@ -2902,71 +2803,40 @@ def override_attendance():
     )
 
     if not student or not class_info:
-
         return jsonify(
             ok=False,
             error="Student or class not found."
         ), 404
 
-    if status == "Absent":
-
-        q(
-            """
-            DELETE FROM attendance
-            WHERE student_id=:s
-                AND class_id=:c
-            """,
-            {
-                "s": student_id,
-                "c": class_id
-            }
-        )
-
-        return jsonify(
-            ok=True,
-            status="Absent"
-        )
-
     try:
+        with engine.begin() as conn:
+            if status == "Absent":
+                conn.execute(
+                    text("""
+                        DELETE FROM attendance
+                        WHERE student_id=:s AND class_id=:c
+                    """),
+                    {"s": student_id, "c": class_id}
+                )
+            else:
+                conn.execute(
+                    text("""
+                        INSERT INTO attendance(student_id, class_id, status)
+                        VALUES(:s, :c, 'Present')
+                        ON CONFLICT(student_id, class_id)
+                        DO UPDATE SET status='Present'
+                    """),
+                    {"s": student_id, "c": class_id}
+                )
 
-        q(
-            """
-            INSERT INTO attendance(
-                student_id,
-                class_id,
-                status
-            )
-            VALUES(
-                :s,
-                :c,
-                'Present'
-            )
-            """,
-            {
-                "s": student_id,
-                "c": class_id
-            }
-        )
+        return jsonify(ok=True, status=status)
 
-    except IntegrityError:
-
-        q(
-            """
-            UPDATE attendance
-            SET status='Present'
-            WHERE student_id=:s
-                AND class_id=:c
-            """,
-            {
-                "s": student_id,
-                "c": class_id
-            }
-        )
-
-    return jsonify(
-        ok=True,
-        status="Present"
-    )
+    except Exception:
+        app.logger.exception("Attendance override failed")
+        return jsonify(
+            ok=False,
+            error="Attendance could not be updated. Please try again."
+        ), 500
 
 
 # =========================================================
@@ -2998,7 +2868,6 @@ def find_old_attendance_ids(range_key):
     if range_key == "all":
 
         return [r["id"] for r in rows]
-
     cutoff = (
         india_now().replace(tzinfo=None)
         - CLEANUP_RANGES[range_key]
@@ -3054,11 +2923,13 @@ def attendance_cleanup_preview():
 @admin_required
 def attendance_cleanup():
 
-    data = request.get_json(force=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
-    range_key = data.get(
-        "older_than", ""
-    )
+    range_key = data.get("older_than", "")
+    if not isinstance(range_key, str):
+        return jsonify(ok=False, error="Invalid time range."), 400
 
     ids = find_old_attendance_ids(range_key)
 
@@ -3069,20 +2940,21 @@ def attendance_cleanup():
             error="Invalid time range."
         ), 400
 
-    for attendance_id in ids:
+    try:
+        with engine.begin() as conn:
+            for attendance_id in ids:
+                conn.execute(
+                    text("DELETE FROM attendance WHERE id=:id"),
+                    {"id": attendance_id}
+                )
+    except Exception:
+        app.logger.exception("Attendance cleanup failed")
+        return jsonify(
+            ok=False,
+            error="Attendance cleanup failed. No records were deleted."
+        ), 500
 
-        q(
-            """
-            DELETE FROM attendance
-            WHERE id=:id
-            """,
-            {"id": attendance_id}
-        )
-
-    return jsonify(
-        ok=True,
-        deleted=len(ids)
-    )
+    return jsonify(ok=True, deleted=len(ids))
 
 
 # =========================================================
@@ -3380,11 +3252,17 @@ QR_EXPIRY_SECONDS = 300
 @admin_required
 def generate_qr():
 
-    data = request.get_json(force=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
-    subject_id = int(
-        data.get("subject_id", 0)
-    )
+    try:
+        subject_id = int(data.get("subject_id", 0))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, error="A valid subject ID is required."), 400
+
+    if subject_id <= 0:
+        return jsonify(ok=False, error="A valid subject ID is required."), 400
 
     status = get_today_status()
 
@@ -3460,7 +3338,7 @@ def generate_qr():
             )
         ), 400
 
-    if now > class_end:
+    if now >= class_end:
 
         return jsonify(
             ok=False,
@@ -3549,11 +3427,15 @@ def qr_mark_attendance():
             )
         ), 403
 
-    data = request.get_json(force=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
-    token = (
-        data.get("token") or ""
-    ).strip()
+    token_value = data.get("token", "")
+    if not isinstance(token_value, str):
+        return jsonify(ok=False, error="Invalid QR token."), 400
+
+    token = token_value.strip()
 
     if not token:
 
@@ -3593,7 +3475,7 @@ def qr_mark_attendance():
 
     now = india_now().replace(tzinfo=None)
 
-    if now > expires_at:
+    if now >= expires_at:
 
         return jsonify(
             ok=False,
@@ -3641,6 +3523,24 @@ def qr_mark_attendance():
             error="Student or class not found."
         ), 404
 
+    # Validate the actual class window as well as token expiry. This prevents
+    # an otherwise-live token from being reused before/after its class.
+    if str(class_info["class_date"])[:10] != today_string():
+        return jsonify(
+            ok=False,
+            error="This QR code is not valid for today's class."
+        ), 400
+
+    class_start = parse_class_start(class_info)
+    class_end = class_start + timedelta(
+        minutes=int(class_info["duration_minutes"] or 60)
+    )
+    if now < class_start or now >= class_end:
+        return jsonify(
+            ok=False,
+            error="The class is not currently in session."
+        ), 400
+
     try:
 
         q(
@@ -3684,6 +3584,12 @@ def qr_mark_attendance():
             roll_no=student["roll_no"],
             subject=class_info["subject_name"]
         )
+    except Exception:
+        app.logger.exception("QR attendance marking failed")
+        return jsonify(
+            ok=False,
+            error="Attendance could not be recorded. Please try again."
+        ), 500
 
 
 # =========================================================
