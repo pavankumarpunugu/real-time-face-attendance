@@ -255,6 +255,31 @@ class SecurityRegressionTests(unittest.TestCase):
         self.assertEqual(student["email"], "student@example.test")
         self.assertEqual(student["department"], "Testing")
 
+    def test_mark_attendance_rejects_malformed_json(self):
+        self.login_as_admin()
+        response = self.client.post(
+            "/api/mark-attendance",
+            data="{invalid-json",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_mark_attendance_rejects_non_integer_ids(self):
+        self.login_as_admin()
+        response = self.client.post(
+            "/api/mark-attendance",
+            json={"student_id": "not-an-id", "class_id": 1},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_mark_attendance_rejects_non_positive_ids(self):
+        self.login_as_admin()
+        response = self.client.post(
+            "/api/mark-attendance",
+            json={"student_id": 0, "class_id": -1},
+        )
+        self.assertEqual(response.status_code, 400)
+
     def login_as_admin(self):
         with self.client.session_transaction() as session:
             session["user_id"] = self.admin_id
