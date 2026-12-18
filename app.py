@@ -3327,11 +3327,17 @@ QR_EXPIRY_SECONDS = 300
 @admin_required
 def generate_qr():
 
-    data = request.get_json(force=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
-    subject_id = int(
-        data.get("subject_id", 0)
-    )
+    try:
+        subject_id = int(data.get("subject_id", 0))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, error="A valid subject ID is required."), 400
+
+    if subject_id <= 0:
+        return jsonify(ok=False, error="A valid subject ID is required."), 400
 
     status = get_today_status()
 
@@ -3496,11 +3502,15 @@ def qr_mark_attendance():
             )
         ), 403
 
-    data = request.get_json(force=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
-    token = (
-        data.get("token") or ""
-    ).strip()
+    token_value = data.get("token", "")
+    if not isinstance(token_value, str):
+        return jsonify(ok=False, error="Invalid QR token."), 400
+
+    token = token_value.strip()
 
     if not token:
 
@@ -3649,6 +3659,12 @@ def qr_mark_attendance():
             roll_no=student["roll_no"],
             subject=class_info["subject_name"]
         )
+    except Exception:
+        app.logger.exception("QR attendance marking failed")
+        return jsonify(
+            ok=False,
+            error="Attendance could not be recorded. Please try again."
+        ), 500
 
 
 # =========================================================
