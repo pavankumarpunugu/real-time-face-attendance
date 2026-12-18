@@ -162,6 +162,33 @@ class SecurityRegressionTests(unittest.TestCase):
         with self.client.session_transaction() as session:
             session["user_id"] = self.admin_id
 
+    def test_admin_student_edit_rejects_short_password(self):
+        self.login_as_admin()
+        response = self.client.put(
+            f"/api/students/{self.student_id}",
+            json={"name": "Test Student", "password": "short"},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_admin_student_edit_accepts_valid_password(self):
+        self.login_as_admin()
+        response = self.client.put(
+            f"/api/students/{self.student_id}",
+            json={"name": "Test Student", "password": "valid-password-123"},
+        )
+        self.assertEqual(response.status_code, 200)
+        user = attendance_app.q(
+            "SELECT password_hash FROM users WHERE id=:id",
+            {"id": self.user_id},
+            fetch=True,
+            one=True,
+        )
+        self.assertTrue(
+            attendance_app.check_password_hash(
+                user["password_hash"], "valid-password-123"
+            )
+        )
+
     def test_student_registration_rejects_missing_password(self):
         self.login_as_admin()
         with patch.object(attendance_app, "prepare_face_samples") as prepare:
