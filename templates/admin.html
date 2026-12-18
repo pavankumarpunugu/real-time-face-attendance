@@ -22,6 +22,17 @@
 
 </div>
 
+<div class="dashboard-toolbar">
+  <div class="dashboard-date">
+    <span class="live-dot"></span>
+    <span id="adminTodayLabel">Your attendance workspace</span>
+  </div>
+  <div class="quick-actions">
+    <a class="quick-action" href="{{ url_for('register_page') }}"><span>＋</span> Register student</a>
+    <a class="quick-action quick-action-primary" href="{{ url_for('attendance_page') }}"><span>◉</span> Take attendance</a>
+    <a class="quick-action" href="{{ url_for('reports') }}"><span>↗</span> View reports</a>
+  </div>
+</div>
 
 <!-- STAT CARDS -->
 
@@ -1042,6 +1053,17 @@
 
 
 {% block scripts %}
+
+<script>
+(function () {
+    const label = document.getElementById("adminTodayLabel");
+    if (label) {
+        label.textContent = new Intl.DateTimeFormat("en-IN", {
+            weekday: "long", day: "numeric", month: "long", year: "numeric"
+        }).format(new Date());
+    }
+})();
+</script>
 
 <script>
 

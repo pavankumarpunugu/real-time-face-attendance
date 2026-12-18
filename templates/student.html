@@ -35,6 +35,19 @@
 
 </div>
 
+<div class="student-welcome-strip">
+  <div>
+    <span class="welcome-kicker">YOUR ATTENDANCE SNAPSHOT</span>
+    <strong id="studentTodayLabel">Keep your attendance on track</strong>
+    <span class="welcome-subtitle">Scan your class QR code and verify your face to record attendance.</span>
+  </div>
+  <div class="attendance-ring" style="--attendance-value: {{ [pct, 100]|min }}%;" role="img" aria-label="Attendance {{ pct }} percent">
+    <div class="attendance-ring-inner">
+      <strong>{{ pct }}%</strong>
+      <span>Attendance</span>
+    </div>
+  </div>
+</div>
 
 <div class="panel" id="scan-qr">
 
@@ -471,6 +484,17 @@
 
 
 {% block scripts %}
+
+<script>
+(function () {
+    const label = document.getElementById("studentTodayLabel");
+    if (label) {
+        label.textContent = new Intl.DateTimeFormat("en-IN", {
+            weekday: "long", day: "numeric", month: "long", year: "numeric"
+        }).format(new Date());
+    }
+})();
+</script>
 
 <script>
 

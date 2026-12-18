@@ -77,6 +77,29 @@
 
 </div>
 
+<div class="panel report-insights">
+  <div class="section-title">
+    <div>
+      <h2>Attendance distribution</h2>
+      <p class="muted">A quick breakdown of student attendance against the 75% requirement.</p>
+    </div>
+    <span class="report-total" id="reportDistributionTotal">Showing {{ rows|length }} of {{ rows|length }} students</span>
+  </div>
+  <div class="distribution-list" id="attendanceDistribution" aria-live="polite">
+    <div class="distribution-row" data-band="good">
+      <div class="distribution-meta"><span class="distribution-dot good"></span><span>85% and above</span><strong id="bandGoodCount">0</strong></div>
+      <div class="distribution-track"><span id="bandGoodBar" class="distribution-fill good"></span></div>
+    </div>
+    <div class="distribution-row" data-band="watch">
+      <div class="distribution-meta"><span class="distribution-dot watch"></span><span>75% – 84%</span><strong id="bandWatchCount">0</strong></div>
+      <div class="distribution-track"><span id="bandWatchBar" class="distribution-fill watch"></span></div>
+    </div>
+    <div class="distribution-row" data-band="low">
+      <div class="distribution-meta"><span class="distribution-dot low"></span><span>Below 75%</span><strong id="bandLowCount">0</strong></div>
+      <div class="distribution-track"><span id="bandLowBar" class="distribution-fill low"></span></div>
+    </div>
+  </div>
+</div>
 
 <div class="panel">
 
@@ -129,6 +152,7 @@
 
                 <tr
                     class="report-row {{ 'low-attendance' if r.percentage < 75 else '' }}"
+                    data-percentage="{{ r.percentage }}"
                     data-search="{{ (r.name ~ ' ' ~ r.roll_no)|lower }}"
                 >
 
@@ -199,6 +223,31 @@
 
 <script>
 
+function updateAttendanceDistribution() {
+    const allRows = Array.from(document.querySelectorAll("#reportTable tbody tr.report-row"));
+    const visibleRows = allRows.filter(row => row.style.display !== "none");
+    const total = visibleRows.length;
+    const totalLabel = document.getElementById("reportDistributionTotal");
+
+    if (totalLabel) {
+        totalLabel.textContent = "Showing " + total + " of " + allRows.length + " students";
+    }
+
+    const bands = {
+        good: visibleRows.filter(row => Number(row.dataset.percentage) >= 85).length,
+        watch: visibleRows.filter(row => Number(row.dataset.percentage) >= 75 && Number(row.dataset.percentage) < 85).length,
+        low: visibleRows.filter(row => Number(row.dataset.percentage) < 75).length
+    };
+
+    Object.entries(bands).forEach(([name, count]) => {
+        const suffix = name[0].toUpperCase() + name.slice(1);
+        const countEl = document.getElementById("band" + suffix + "Count");
+        const barEl = document.getElementById("band" + suffix + "Bar");
+        if (countEl) countEl.textContent = count;
+        if (barEl) barEl.style.width = (total ? count / total * 100 : 0) + "%";
+    });
+}
+
 function filterReportRows() {
 
     const query =
@@ -233,6 +282,7 @@ function filterReportRows() {
             (rows.length > 0 && visibleCount === 0) ? "block" : "none";
     }
 
+    updateAttendanceDistribution();
 }
 
 
@@ -295,6 +345,8 @@ function exportReportCsv() {
     URL.revokeObjectURL(url);
 
 }
+
+updateAttendanceDistribution();
 
 </script>
 
