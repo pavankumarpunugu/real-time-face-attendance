@@ -2063,6 +2063,13 @@ def edit_student(student_id):
         force=True
     )
 
+    password = data.get("password", "")
+    if password and (not isinstance(password, str) or len(password) < 12):
+        return jsonify(
+            ok=False,
+            error="Password must be at least 12 characters long."
+        ), 400
+
     name = str(
         data.get(
             "name",
@@ -2131,10 +2138,7 @@ def edit_student(student_id):
         }
     )
 
-    password = data.get(
-        "password",
-        ""
-    ).strip()
+    password = password.strip() if isinstance(password, str) else ""
 
     if password:
 
