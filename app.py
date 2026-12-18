@@ -508,11 +508,23 @@ def current_user():
     )
 
 
+def get_csrf_token():
+
+    token = session.get("csrf_token")
+
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["csrf_token"] = token
+
+    return token
+
+
 @app.context_processor
 def inject_current_user():
 
     return {
-        "current_user": current_user
+        "current_user": current_user,
+        "csrf_token": get_csrf_token
     }
 
 
@@ -636,14 +648,25 @@ def login():
     )
 
 
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
 def logout():
+
+    submitted_token = request.form.get("csrf_token", "")
+    session_token = session.get("csrf_token", "")
+
+    if (
+        not session_token
+        or not submitted_token
+        or not secrets.compare_digest(
+            submitted_token,
+            session_token
+        )
+    ):
+        return "Invalid or missing CSRF token.", 400
 
     session.clear()
 
-    return redirect(
-        url_for("login")
-        )
+    return redirect(url_for("login"))
 # =========================================================
 # ADMIN DASHBOARD
 # =========================================================
