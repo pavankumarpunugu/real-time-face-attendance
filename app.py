@@ -2808,32 +2808,32 @@ def api_attendance():
 @admin_required
 def override_attendance():
 
-    data = request.get_json(force=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
-    student_id = int(
-        data.get("student_id", 0)
-    )
-
-    class_id = int(
-        data.get("class_id", 0)
-    )
-
-    status = (
-        data.get("status") or ""
-    ).strip()
-
-    if status not in (
-        "Present",
-        "Absent"
-    ):
-
+    try:
+        student_id = int(data.get("student_id", 0))
+        class_id = int(data.get("class_id", 0))
+    except (TypeError, ValueError):
         return jsonify(
             ok=False,
-            error=(
-                "Status must be "
-                "Present or Absent."
-            )
+            error="Student ID and class ID must be valid integers."
         ), 400
+
+    if student_id <= 0 or class_id <= 0:
+        return jsonify(
+            ok=False,
+            error="A valid student ID and class ID are required."
+        ), 400
+
+    status = data.get("status")
+    if not isinstance(status, str) or status.strip() not in ("Present", "Absent"):
+        return jsonify(
+            ok=False,
+            error="Status must be Present or Absent."
+        ), 400
+    status = status.strip()
 
     student = q(
         "SELECT id FROM students WHERE id=:id",
@@ -2841,7 +2841,6 @@ def override_attendance():
         True,
         True
     )
-
     class_info = q(
         "SELECT id FROM classes WHERE id=:id",
         {"id": class_id},
@@ -2850,71 +2849,40 @@ def override_attendance():
     )
 
     if not student or not class_info:
-
         return jsonify(
             ok=False,
             error="Student or class not found."
         ), 404
 
-    if status == "Absent":
-
-        q(
-            """
-            DELETE FROM attendance
-            WHERE student_id=:s
-                AND class_id=:c
-            """,
-            {
-                "s": student_id,
-                "c": class_id
-            }
-        )
-
-        return jsonify(
-            ok=True,
-            status="Absent"
-        )
-
     try:
+        with engine.begin() as conn:
+            if status == "Absent":
+                conn.execute(
+                    text("""
+                        DELETE FROM attendance
+                        WHERE student_id=:s AND class_id=:c
+                    """),
+                    {"s": student_id, "c": class_id}
+                )
+            else:
+                conn.execute(
+                    text("""
+                        INSERT INTO attendance(student_id, class_id, status)
+                        VALUES(:s, :c, 'Present')
+                        ON CONFLICT(student_id, class_id)
+                        DO UPDATE SET status='Present'
+                    """),
+                    {"s": student_id, "c": class_id}
+                )
 
-        q(
-            """
-            INSERT INTO attendance(
-                student_id,
-                class_id,
-                status
-            )
-            VALUES(
-                :s,
-                :c,
-                'Present'
-            )
-            """,
-            {
-                "s": student_id,
-                "c": class_id
-            }
-        )
+        return jsonify(ok=True, status=status)
 
-    except IntegrityError:
-
-        q(
-            """
-            UPDATE attendance
-            SET status='Present'
-            WHERE student_id=:s
-                AND class_id=:c
-            """,
-            {
-                "s": student_id,
-                "c": class_id
-            }
-        )
-
-    return jsonify(
-        ok=True,
-        status="Present"
-    )
+    except Exception:
+        app.logger.exception("Attendance override failed")
+        return jsonify(
+            ok=False,
+            error="Attendance could not be updated. Please try again."
+        ), 500
 
 
 # =========================================================
@@ -3001,11 +2969,13 @@ def attendance_cleanup_preview():
 @admin_required
 def attendance_cleanup():
 
-    data = request.get_json(force=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
-    range_key = data.get(
-        "older_than", ""
-    )
+    range_key = data.get("older_than", "")
+    if not isinstance(range_key, str):
+        return jsonify(ok=False, error="Invalid time range."), 400
 
     ids = find_old_attendance_ids(range_key)
 
@@ -3016,20 +2986,21 @@ def attendance_cleanup():
             error="Invalid time range."
         ), 400
 
-    for attendance_id in ids:
+    try:
+        with engine.begin() as conn:
+            for attendance_id in ids:
+                conn.execute(
+                    text("DELETE FROM attendance WHERE id=:id"),
+                    {"id": attendance_id}
+                )
+    except Exception:
+        app.logger.exception("Attendance cleanup failed")
+        return jsonify(
+            ok=False,
+            error="Attendance cleanup failed. No records were deleted."
+        ), 500
 
-        q(
-            """
-            DELETE FROM attendance
-            WHERE id=:id
-            """,
-            {"id": attendance_id}
-        )
-
-    return jsonify(
-        ok=True,
-        deleted=len(ids)
-    )
+    return jsonify(ok=True, deleted=len(ids))
 
 
 # =========================================================
