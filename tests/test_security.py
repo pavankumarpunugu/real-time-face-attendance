@@ -330,6 +330,40 @@ class SecurityRegressionTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_attendance_override_rejects_malformed_json(self):
+        self.login_as_admin()
+        response = self.client.post(
+            "/api/attendance/override",
+            data="{invalid-json",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_attendance_override_rejects_invalid_ids(self):
+        self.login_as_admin()
+        response = self.client.post(
+            "/api/attendance/override",
+            json={"student_id": "bad", "class_id": 1, "status": "Present"},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_attendance_override_rejects_invalid_status(self):
+        self.login_as_admin()
+        response = self.client.post(
+            "/api/attendance/override",
+            json={"student_id": self.student_id, "class_id": 1, "status": "Excused"},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_attendance_cleanup_rejects_malformed_json(self):
+        self.login_as_admin()
+        response = self.client.post(
+            "/api/attendance/cleanup",
+            data="{invalid-json",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+
     def login_as_admin(self):
         with self.client.session_transaction() as session:
             session["user_id"] = self.admin_id
