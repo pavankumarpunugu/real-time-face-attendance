@@ -1252,73 +1252,57 @@ def edit_subject(subject_id):
 def delete_subject(subject_id):
 
     subject = q(
-        """
-        SELECT *
-        FROM subjects
-        WHERE id=:id
-        """,
+        "SELECT id FROM subjects WHERE id=:id",
         {"id": subject_id},
         True,
         True
     )
-
     if not subject:
-
-        return jsonify(
-            ok=False,
-            error="Subject not found."
-        ), 404
+        return jsonify(ok=False, error="Subject not found."), 404
 
     try:
-
-        q(
-            """
-            DELETE FROM attendance
-            WHERE class_id IN (
-                SELECT id
-                FROM classes
-                WHERE subject_id=:sid
+        with engine.begin() as conn:
+            conn.execute(
+                text("""
+                    DELETE FROM attendance
+                    WHERE class_id IN (
+                        SELECT id FROM classes WHERE subject_id=:sid
+                    )
+                """),
+                {"sid": subject_id}
             )
-            """,
-            {
-                "sid": subject_id
-            }
-        )
-
-        q(
-            """
-            DELETE FROM classes
-            WHERE subject_id=:sid
-            """,
-            {
-                "sid": subject_id
-            }
-        )
-
-        q(
-            """
-            DELETE FROM subjects
-            WHERE id=:id
-            """,
-            {
-                "id": subject_id
-            }
-        )
-
+            conn.execute(
+                text("""
+                    DELETE FROM qr_tokens
+                    WHERE class_id IN (
+                        SELECT id FROM classes WHERE subject_id=:sid
+                    )
+                """),
+                {"sid": subject_id}
+            )
+            conn.execute(
+                text("DELETE FROM classes WHERE subject_id=:sid"),
+                {"sid": subject_id}
+            )
+            conn.execute(
+                text("DELETE FROM class_schedules WHERE subject_id=:sid"),
+                {"sid": subject_id}
+            )
+            conn.execute(
+                text("DELETE FROM subjects WHERE id=:id"),
+                {"id": subject_id}
+            )
         return jsonify(
             ok=True,
-            message=(
-                "Subject, class sessions and "
-                "attendance records deleted."
-            )
+            message="Subject, schedules, class sessions and related records deleted."
         )
-
-    except Exception as e:
-
+    except Exception:
+        app.logger.exception("Subject deletion failed")
         return jsonify(
             ok=False,
-            error=str(e)
-        ), 400
+            error="Subject could not be deleted. Please try again."
+        ), 500
+
 # =========================================================
 # DAILY TIMETABLE
 # =========================================================
@@ -1879,70 +1863,39 @@ def delete_holiday(
 def delete_class(class_id):
 
     class_info = q(
-        """
-        SELECT
-            c.id,
-            s.code,
-            c.class_date
-        FROM classes c
-        JOIN subjects s
-            ON s.id=c.subject_id
-        WHERE c.id=:id
-        """,
-        {
-            "id": class_id
-        },
+        "SELECT id FROM classes WHERE id=:id",
+        {"id": class_id},
         True,
         True
     )
-
     if not class_info:
-
-        return jsonify(
-            ok=False,
-            error=(
-                "Class session "
-                "not found."
-            )
-        ), 404
+        return jsonify(ok=False, error="Class session not found."), 404
 
     try:
-
-        q(
-            """
-            DELETE FROM attendance
-            WHERE class_id=:cid
-            """,
-            {
-                "cid": class_id
-            }
-        )
-
-        q(
-            """
-            DELETE FROM classes
-            WHERE id=:id
-            """,
-            {
-                "id": class_id
-            }
-        )
-
+        with engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM attendance WHERE class_id=:cid"),
+                {"cid": class_id}
+            )
+            conn.execute(
+                text("DELETE FROM qr_tokens WHERE class_id=:cid"),
+                {"cid": class_id}
+            )
+            conn.execute(
+                text("DELETE FROM classes WHERE id=:id"),
+                {"id": class_id}
+            )
         return jsonify(
             ok=True,
-            message=(
-                "Class session and its "
-                "attendance records "
-                "deleted."
-            )
+            message="Class session and its related attendance and QR records deleted."
         )
-
-    except Exception as e:
-
+    except Exception:
+        app.logger.exception("Class session deletion failed")
         return jsonify(
             ok=False,
-            error=str(e)
-        ), 400
+            error="Class session could not be deleted. Please try again."
+        ), 500
+
 # =========================================================
 # CREATE STUDENT
 # =========================================================
