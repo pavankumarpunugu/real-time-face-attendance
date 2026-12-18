@@ -2192,51 +2192,33 @@ def delete_student(student_id):
         ), 404
 
     try:
-
-        q(
-            """
-            DELETE FROM attendance
-            WHERE student_id=:sid
-            """,
-            {
-                "sid": student_id
-            }
-        )
-
-        q(
-            """
-            DELETE FROM users
-            WHERE student_id=:sid
-            """,
-            {
-                "sid": student_id
-            }
-        )
-
-        q(
-            """
-            DELETE FROM students
-            WHERE id=:sid
-            """,
-            {
-                "sid": student_id
-            }
-        )
+        # Delete related records atomically. If any delete fails, all changes
+        # are rolled back so the student account cannot be left partially removed.
+        with engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM attendance WHERE student_id=:sid"),
+                {"sid": student_id},
+            )
+            conn.execute(
+                text("DELETE FROM users WHERE student_id=:sid"),
+                {"sid": student_id},
+            )
+            conn.execute(
+                text("DELETE FROM students WHERE id=:sid"),
+                {"sid": student_id},
+            )
 
         return jsonify(
             ok=True,
-            message=(
-                f"Student {student['name']} "
-                "deleted successfully."
-            )
+            message=f"Student {student['name']} deleted successfully."
         )
 
-    except Exception as e:
-
+    except Exception:
+        app.logger.exception("Student deletion failed")
         return jsonify(
             ok=False,
-            error=str(e)
-        ), 400
+            error="Student deletion failed. No records were removed."
+        ), 500
 
 
 @app.route("/api/face/registration-status")
