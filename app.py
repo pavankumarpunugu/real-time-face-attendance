@@ -998,7 +998,6 @@ def reports():
             continue
 
         if d["status"] == "Present":
-
             students[sid]["total_classes"] += 1
 
             students[sid]["present"] += 1
@@ -1997,8 +1996,7 @@ def create_student():
             error="Face enrollment failed. Please check the camera samples and try again."
         ), 400
 
-    try:
-        # Create the student profile and login account atomically.
+    try:        # Create the student profile and login account atomically.
         # If either insert fails, the transaction rolls back both records.
         with engine.begin() as conn:
             result = conn.execute(
@@ -2047,7 +2045,6 @@ def create_student():
         ok=True,
         student_id=sid,
         login_username=roll_no
-    )
     )
 
 
@@ -2997,7 +2994,6 @@ def find_old_attendance_ids(range_key):
     if range_key == "all":
 
         return [r["id"] for r in rows]
-
     cutoff = (
         india_now().replace(tzinfo=None)
         - CLEANUP_RANGES[range_key]
