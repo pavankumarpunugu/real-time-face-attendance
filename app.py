@@ -1102,9 +1102,9 @@ def reports():
 @admin_required
 def create_subject():
 
-    data = request.get_json(
-        force=True
-    ) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
     code = str(
         data.get("code", "")
@@ -1181,9 +1181,9 @@ def create_subject():
 @admin_required
 def edit_subject(subject_id):
 
-    data = request.get_json(
-        force=True
-    )
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
     code = str(
         data.get("code", "")
@@ -1330,9 +1330,9 @@ def delete_subject(subject_id):
 @admin_required
 def create_class():
 
-    data = request.get_json(
-        force=True
-    ) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
     try:
 
@@ -1524,9 +1524,9 @@ def edit_class_schedule(
     schedule_id
 ):
 
-    data = request.get_json(
-        force=True
-    ) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
     try:
 
@@ -1755,9 +1755,9 @@ def api_holidays():
 @admin_required
 def create_holiday():
 
-    data = request.get_json(
-        force=True
-    ) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
     holiday_date = str(
         data.get(
