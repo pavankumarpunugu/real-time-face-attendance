@@ -2587,3 +2587,54 @@ body[data-theme="dark"] .cleanup-preview p { color:#f6d79c; }
 body[data-theme="dark"] .qr-result-overlay { background:var(--surface-soft); border-color:var(--line); }
 body[data-theme="dark"] .qr-result-message { color:var(--ink); }
 body[data-theme="dark"] tr.low-attendance { background:rgba(201,79,67,.12); }
+
+
+/* Dashboard refinement */
+.dashboard-toolbar {
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  flex-wrap:wrap; margin:-7px 0 23px;
+}
+.dashboard-date { display:flex; align-items:center; gap:9px; color:var(--muted); font-size:12px; font-weight:650; }
+.live-dot { width:8px; height:8px; border-radius:50%; background:#2b9a69; box-shadow:0 0 0 4px rgba(43,154,105,.12); }
+.quick-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.quick-action {
+  display:inline-flex; align-items:center; gap:8px; padding:10px 13px;
+  border:1px solid var(--line); border-radius:11px; color:var(--ink);
+  background:var(--surface); text-decoration:none; font-size:12px; font-weight:700;
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+.quick-action span { color:var(--accent); font-size:16px; }
+.quick-action:hover { transform:translateY(-2px); border-color:var(--accent); box-shadow:var(--shadow); }
+.quick-action-primary { color:#fff; background:var(--accent); border-color:var(--accent); }
+.quick-action-primary span { color:#fff; }
+.quick-action-primary:hover { color:#fff; background:var(--accent-dark); }
+.student-welcome-strip {
+  display:flex; align-items:center; justify-content:space-between; gap:22px;
+  margin:-7px 0 22px; padding:21px 25px; border:1px solid var(--line);
+  border-radius:17px; background:linear-gradient(110deg,var(--surface),var(--surface-soft));
+  box-shadow:var(--shadow);
+}
+.student-welcome-strip > div:first-child { display:grid; gap:6px; }
+.welcome-kicker { color:var(--accent); font-size:9px; font-weight:800; letter-spacing:1.6px; }
+.student-welcome-strip strong { color:var(--ink); font:800 17px "Manrope",sans-serif; }
+.welcome-subtitle { color:var(--muted); font-size:12px; line-height:1.5; }
+.attendance-ring {
+  --ring-color:var(--accent);
+  width:92px; height:92px; flex:0 0 92px; border-radius:50%;
+  display:grid; place-items:center;
+  background:conic-gradient(var(--ring-color) var(--attendance-value),var(--line) 0);
+  position:relative;
+}
+.attendance-ring::before { content:""; position:absolute; inset:7px; border-radius:50%; background:var(--surface); }
+.attendance-ring-inner { position:relative; display:grid; justify-items:center; gap:1px; }
+.attendance-ring-inner strong { font:800 19px "Manrope",sans-serif; color:var(--ink); }
+.attendance-ring-inner span { font-size:8px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
+@media(max-width:650px) {
+  .dashboard-toolbar { align-items:flex-start; flex-direction:column; }
+  .quick-actions { width:100%; }
+  .quick-action { flex:1; justify-content:center; }
+  .student-welcome-strip { padding:17px; }
+  .student-welcome-strip strong { font-size:15px; }
+  .attendance-ring { width:78px; height:78px; flex-basis:78px; }
+  .attendance-ring-inner strong { font-size:16px; }
+}
