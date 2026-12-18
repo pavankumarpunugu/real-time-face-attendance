@@ -3455,7 +3455,7 @@ def generate_qr():
             )
         ), 400
 
-    if now > class_end:
+    if now >= class_end:
 
         return jsonify(
             ok=False,
