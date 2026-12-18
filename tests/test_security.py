@@ -408,6 +408,117 @@ class SecurityRegressionTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_class_deletion_removes_attendance_and_qr_tokens(self):
+        self.login_as_admin()
+        attendance_app.q(
+            "INSERT INTO subjects(code, name) VALUES (:code, :name)",
+            {"code": "DEL-" + os.urandom(3).hex(), "name": "Delete Test"},
+        )
+        subject = attendance_app.q(
+            "SELECT id FROM subjects WHERE name='Delete Test' ORDER BY id DESC",
+            fetch=True,
+            one=True,
+        )
+        attendance_app.q(
+            """
+            INSERT INTO classes(subject_id, class_date, start_time, duration_minutes)
+            VALUES (:sid, '2026-12-18', '09:00', 60)
+            """,
+            {"sid": subject["id"]},
+        )
+        class_row = attendance_app.q(
+            "SELECT id FROM classes WHERE subject_id=:sid",
+            {"sid": subject["id"]},
+            fetch=True,
+            one=True,
+        )
+        attendance_app.q(
+            "INSERT INTO attendance(student_id, class_id, status) VALUES (:sid, :cid, 'Present')",
+            {"sid": self.student_id, "cid": class_row["id"]},
+        )
+        attendance_app.q(
+            """
+            INSERT INTO qr_tokens(class_id, subject_id, token, expires_at)
+            VALUES (:cid, :sid, :token, '2026-12-18T10:00:00')
+            """,
+            {"cid": class_row["id"], "sid": subject["id"], "token": "test-" + os.urandom(4).hex()},
+        )
+
+        response = self.client.delete(f"/classes/{class_row['id']}")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            attendance_app.q(
+                "SELECT COUNT(*) AS count FROM attendance WHERE class_id=:cid",
+                {"cid": class_row["id"]},
+                fetch=True,
+                one=True,
+            )["count"],
+            0,
+        )
+        self.assertEqual(
+            attendance_app.q(
+                "SELECT COUNT(*) AS count FROM qr_tokens WHERE class_id=:cid",
+                {"cid": class_row["id"]},
+                fetch=True,
+                one=True,
+            )["count"],
+            0,
+        )
+
+    def test_subject_deletion_removes_schedules_classes_and_qr_tokens(self):
+        self.login_as_admin()
+        code = "SUB-" + os.urandom(3).hex()
+        attendance_app.q(
+            "INSERT INTO subjects(code, name) VALUES (:code, 'Delete Subject')",
+            {"code": code},
+        )
+        subject = attendance_app.q(
+            "SELECT id FROM subjects WHERE code=:code",
+            {"code": code},
+            fetch=True,
+            one=True,
+        )
+        attendance_app.q(
+            "INSERT INTO class_schedules(subject_id, start_time, duration_minutes) VALUES (:sid, '10:00', 60)",
+            {"sid": subject["id"]},
+        )
+        attendance_app.q(
+            """
+            INSERT INTO classes(subject_id, class_date, start_time, duration_minutes)
+            VALUES (:sid, '2026-12-18', '10:00', 60)
+            """,
+            {"sid": subject["id"]},
+        )
+        class_row = attendance_app.q(
+            "SELECT id FROM classes WHERE subject_id=:sid",
+            {"sid": subject["id"]},
+            fetch=True,
+            one=True,
+        )
+        attendance_app.q(
+            """
+            INSERT INTO qr_tokens(class_id, subject_id, token, expires_at)
+            VALUES (:cid, :sid, :token, '2026-12-18T11:00:00')
+            """,
+            {"cid": class_row["id"], "sid": subject["id"], "token": "test-" + os.urandom(4).hex()},
+        )
+
+        response = self.client.delete(f"/subjects/{subject['id']}")
+        self.assertEqual(response.status_code, 200)
+        for table, column, value in [
+            ("subjects", "id", subject["id"]),
+            ("classes", "subject_id", subject["id"]),
+            ("class_schedules", "subject_id", subject["id"]),
+            ("qr_tokens", "subject_id", subject["id"]),
+        ]:
+            count = attendance_app.q(
+                f"SELECT COUNT(*) AS count FROM {table} WHERE {column}=:value",
+                {"value": value},
+                fetch=True,
+                one=True,
+            )["count"]
+            self.assertEqual(count, 0, f"Expected no related rows in {table}")
+
     def login_as_admin(self):
         with self.client.session_transaction() as session:
             session["user_id"] = self.admin_id
