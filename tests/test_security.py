@@ -280,6 +280,56 @@ class SecurityRegressionTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_qr_generation_rejects_malformed_json(self):
+        self.login_as_admin()
+        response = self.client.post(
+            "/api/qr/generate",
+            data="{invalid-json",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_qr_generation_rejects_invalid_subject_id(self):
+        self.login_as_admin()
+        response = self.client.post(
+            "/api/qr/generate",
+            json={"subject_id": "not-an-id"},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_qr_generation_rejects_non_positive_subject_id(self):
+        self.login_as_admin()
+        response = self.client.post(
+            "/api/qr/generate",
+            json={"subject_id": 0},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_qr_attendance_rejects_malformed_json(self):
+        self.login_as_student()
+        response = self.client.post(
+            "/api/qr/mark-attendance",
+            data="{invalid-json",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_qr_attendance_rejects_non_string_token(self):
+        self.login_as_student()
+        response = self.client.post(
+            "/api/qr/mark-attendance",
+            json={"token": 12345},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_qr_attendance_rejects_missing_token(self):
+        self.login_as_student()
+        response = self.client.post(
+            "/api/qr/mark-attendance",
+            json={},
+        )
+        self.assertEqual(response.status_code, 400)
+
     def login_as_admin(self):
         with self.client.session_transaction() as session:
             session["user_id"] = self.admin_id
