@@ -1,59 +1,126 @@
 # Real-Time Face Recognition Attendance System
 
-Flask-based attendance management application with server-side face detection and recognition.
+A Flask-based attendance management web application for managing students, class sessions and attendance through face recognition, manual admin entry and QR-code scanning.
 
-## Main features
+This is a portfolio and learning project demonstrating Python backend development, database integration, authentication, computer-vision integration and deployment.
 
-- Admin and student login
-- Student registration and dashboards
-- Face enrollment using camera images
-- Server-side face detection with MTCNN
-- Face matching using OpenCV LBPH
-- QR-code scanning and QR-based attendance flow
-- Subject and class/session management
-- Attendance history and reports
-- SQLAlchemy database access
-- PostgreSQL deployment support and SQLite fallback
+## Features
+
+### Admin
+- Admin authentication and student management
+- Student face enrollment
+- Subject, class schedule and class-session management
+- Manual attendance marking and attendance overrides
+- QR-code generation for class attendance
+- Attendance history, reports and cleanup tools
+- Holiday management
+
+### Student
+- Student login and dashboard
+- Face-recognition attendance workflow
+- QR-code attendance using the authenticated student account
+- Attendance history
+
+### Attendance rules
+- QR tokens are checked for validity and expiry.
+- QR attendance is restricted to the relevant class date and scheduled time window.
+- Duplicate attendance is prevented by a database uniqueness constraint on student and class.
+- Manual attendance override is restricted to administrators.
 
 ## Technology stack
 
-- Python, Flask, SQLAlchemy
-- MTCNN for face detection
-- OpenCV-contrib (LBPH) for face matching
-- PostgreSQL / SQLite
-- HTML, CSS, JavaScript
-- qrcode for QR generation
-- jsQR for browser-side QR scanning
-- Gunicorn for production serving
+| Area | Technologies |
+|---|---|
+| Backend | Python, Flask |
+| Database | SQLAlchemy, PostgreSQL, SQLite |
+| Computer vision | MTCNN face detection, OpenCV LBPH face matching |
+| Frontend | HTML, CSS, JavaScript |
+| QR workflow | qrcode, jsQR |
+| Deployment | Render, Gunicorn |
 
-## Deployment on Render
+Python version: **3.11.11** (see `.python-version`).
 
-This repository includes `render.yaml` for the Flask web service.
+## How face recognition works
 
-1. Create a PostgreSQL database with a provider such as Neon.
-2. Copy its PostgreSQL connection string.
-3. Create a Render Web Service from this GitHub repository.
-4. Set these environment variables in Render:
-   - `SECRET_KEY`: a long random secret
-   - `ADMIN_USER`: desired admin username
-   - `ADMIN_PASSWORD`: a strong admin password
-   - `DATABASE_URL`: the Neon PostgreSQL connection string
-5. Deploy the service.
+1. The student enrolls face samples through the camera.
+2. MTCNN is used to detect and crop faces.
+3. OpenCV LBPH is used to compare a captured face with enrolled samples.
+4. The application associates a successful match with the authenticated attendance workflow.
 
-The included `.python-version` selects Python 3.11.11. The build command installs `requirements.txt`, and Gunicorn starts `app:app`.
+MTCNN detects faces; it does not identify a person's identity. LBPH performs the face matching in this project.
 
-## Important face-recognition details
+## Security and reliability work
 
-MTCNN detects and crops faces; it does not identify a person's identity. OpenCV's LBPH face recognizer performs the matching against enrolled face samples.
+- Admin and student routes use role-based access checks.
+- Student registration and associated account creation use a database transaction.
+- Passwords are validated before account creation or password updates.
+- Logout uses POST with CSRF token validation.
+- Sensitive recognition data is restricted to authorized users.
+- Attendance and related record deletion use transactions where appropriate.
+- API request payloads are validated and unexpected server errors are logged without returning raw exception details.
+- Regression tests cover authentication, authorization, request validation, attendance rules and data-integrity behavior.
 
-Existing face samples created by the earlier browser-based face-api.js implementation are not compatible with the OpenCV LBPH format. Students must be enrolled again using the updated application.
+## Run locally
 
-The LBPH threshold is an initial setting and must be evaluated with real camera images, lighting conditions, and different devices. This project does not implement liveness detection or anti-spoofing and should be treated as a demonstration project, not a secure production biometric system.
+Use Python 3.11 in a virtual environment.
 
-## Camera access
+```bash
+python -m venv .venv
+```
 
-The browser camera requires HTTPS. Use the HTTPS URL provided by the hosting platform.
+Activate the environment, then install dependencies:
 
-## Local development
+```bash
+pip install -r requirements.txt
+```
 
-Local setup is optional. Install dependencies from `requirements.txt` and run `flask --app app run` in a Python 3.11 environment.
+Set the required environment variables before starting the application:
+
+| Variable | Purpose |
+|---|---|
+| `SECRET_KEY` | Flask session signing key; use a long random value |
+| `ADMIN_USER` | Initial administrator username |
+| `ADMIN_PASSWORD` | Initial administrator password; use a strong unique password |
+| `DATABASE_URL` | Database connection string; PostgreSQL is recommended for hosted deployment |
+
+Start the development server:
+
+```bash
+flask --app app run
+```
+
+Open the local URL printed by Flask. Camera access in browsers generally requires HTTPS, except on localhost.
+
+## Run regression tests
+
+The repository includes a GitHub Actions workflow for the security regression suite. To run the tests locally after installing the dependencies:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The CI workflow stubs the face engine so the API regression tests do not need to load the full computer-vision models.
+
+## Deploy to Render
+
+The repository includes a `render.yaml` blueprint.
+
+1. Create a PostgreSQL database (for example, using Neon).
+2. Create a Render web service connected to this repository.
+3. Configure `SECRET_KEY`, `ADMIN_USER`, `ADMIN_PASSWORD` and `DATABASE_URL`.
+4. Use the configured build command: `pip install -r requirements.txt`.
+5. Use the configured start command: `gunicorn app:app`.
+6. Verify login, student enrollment, QR attendance and reports after deployment.
+
+Never commit real credentials, production database URLs, student face data or other personal data to Git.
+
+## Known limitations
+
+- Face matching accuracy depends on camera quality, lighting, enrollment samples and the LBPH threshold.
+- The application does not implement liveness detection or anti-spoofing. A face match alone should not be treated as strong biometric identity verification.
+- Face samples from a different recognition implementation may not be compatible; students may need to enroll again after changing the recognition pipeline.
+- This is a demonstration/portfolio project. Evaluate privacy, consent, security, accuracy and operational requirements before any real-world institutional use.
+
+## Repository
+
+Source code and issue tracking: [GitHub repository](https://github.com/pavankumarpunugu/real-time-face-attendance)
