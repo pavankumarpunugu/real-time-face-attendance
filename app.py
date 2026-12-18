@@ -2315,39 +2315,24 @@ def recognize_face_api():
 @admin_required
 def mark_attendance():
 
-    data = request.get_json(
-        force=True
-    )
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
-    student_id = int(
-        data.get(
-            "student_id",
-            0
-        )
-    )
-
-    class_id = int(
-        data.get(
-            "class_id",
-            0
-        )
-    )
-
-    u = current_user()
-
-    if (
-        u["role"] == "student"
-        and u["student_id"]
-        != student_id
-    ):
-
+    try:
+        student_id = int(data.get("student_id", 0))
+        class_id = int(data.get("class_id", 0))
+    except (TypeError, ValueError):
         return jsonify(
             ok=False,
-            error=(
-                "You can only mark "
-                "your own attendance."
-            )
-        ), 403
+            error="Student ID and class ID must be valid integers."
+        ), 400
+
+    if student_id <= 0 or class_id <= 0:
+        return jsonify(
+            ok=False,
+            error="A valid student ID and class ID are required."
+        ), 400
 
     student = q(
         """
@@ -2510,20 +2495,22 @@ def mark_attendance():
         )
 
     except IntegrityError:
-
+        # The database UNIQUE(student_id, class_id) constraint is the
+        # concurrency-safe guard against duplicate attendance submissions.
         return jsonify(
             ok=True,
             already=True,
-            message=(
-                "Attendance already "
-                "marked for this class."
-            ),
+            message="Attendance already marked for this class.",
             student=student["name"],
             roll_no=student["roll_no"],
-            subject=class_info[
-                "subject_name"
-            ]
-    )
+            subject=class_info["subject_name"],
+        )
+    except Exception:
+        app.logger.exception("Attendance marking failed")
+        return jsonify(
+            ok=False,
+            error="Attendance could not be recorded. Please try again."
+        ), 500
 # =========================================================
 # CLASSES API
 # =========================================================
