@@ -364,6 +364,50 @@ class SecurityRegressionTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_subject_creation_rejects_malformed_json(self):
+        self.login_as_admin()
+        response = self.client.post(
+            "/subjects",
+            data="{invalid-json",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_subject_edit_rejects_non_object_json(self):
+        self.login_as_admin()
+        response = self.client.put(
+            "/subjects/1",
+            json=["not", "an", "object"],
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_class_creation_rejects_malformed_json(self):
+        self.login_as_admin()
+        response = self.client.post(
+            "/classes",
+            data="{invalid-json",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_class_schedule_edit_rejects_malformed_json(self):
+        self.login_as_admin()
+        response = self.client.put(
+            "/api/class-schedules/1",
+            data="{invalid-json",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_holiday_creation_rejects_malformed_json(self):
+        self.login_as_admin()
+        response = self.client.post(
+            "/api/holidays",
+            data="{invalid-json",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+
     def login_as_admin(self):
         with self.client.session_transaction() as session:
             session["user_id"] = self.admin_id
