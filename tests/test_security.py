@@ -209,6 +209,52 @@ class SecurityRegressionTests(unittest.TestCase):
             response.get_data(as_text=True),
         )
 
+    def test_admin_student_edit_rejects_malformed_json(self):
+        self.login_as_admin()
+        response = self.client.put(
+            f"/api/students/{self.student_id}",
+            data="{invalid-json",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_admin_student_edit_rolls_back_when_update_transaction_fails(self):
+        self.login_as_admin()
+        original_begin = attendance_app.engine.begin
+        begin_calls = {"count": 0}
+
+        def fail_on_edit_transaction(*args, **kwargs):
+            begin_calls["count"] += 1
+            if begin_calls["count"] == 2:
+                raise RuntimeError("simulated database write failure")
+            return original_begin(*args, **kwargs)
+
+        with patch.object(
+            attendance_app.engine,
+            "begin",
+            side_effect=fail_on_edit_transaction,
+        ):
+            response = self.client.put(
+                f"/api/students/{self.student_id}",
+                json={
+                    "name": "Should Not Persist",
+                    "email": "changed@example.test",
+                    "department": "Changed",
+                    "password": "valid-password-123",
+                },
+            )
+
+        self.assertEqual(response.status_code, 500)
+        student = attendance_app.q(
+            "SELECT name, email, department FROM students WHERE id=:id",
+            {"id": self.student_id},
+            fetch=True,
+            one=True,
+        )
+        self.assertEqual(student["name"], "Test Student")
+        self.assertEqual(student["email"], "student@example.test")
+        self.assertEqual(student["department"], "Testing")
+
     def login_as_admin(self):
         with self.client.session_transaction() as session:
             session["user_id"] = self.admin_id
