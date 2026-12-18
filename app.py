@@ -2059,107 +2059,83 @@ def create_student():
 @admin_required
 def edit_student(student_id):
 
-    data = request.get_json(
-        force=True
-    )
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="Invalid request body."), 400
 
     password = data.get("password", "")
-    if password and (not isinstance(password, str) or len(password) < 12):
+    if password and (
+        not isinstance(password, str) or len(password.strip()) < 12
+    ):
         return jsonify(
             ok=False,
             error="Password must be at least 12 characters long."
         ), 400
-
-    name = str(
-        data.get(
-            "name",
-            ""
-        )
-    ).strip()
-
-    email = str(
-        data.get(
-            "email",
-            ""
-        )
-    ).strip()
-
-    department = str(
-        data.get(
-            "department",
-            ""
-        )
-    ).strip()
-
-    if not name:
-
-        return jsonify(
-            ok=False,
-            error=(
-                "Student name "
-                "is required."
-            )
-        ), 400
-
-    student = q(
-        """
-        SELECT *
-        FROM students
-        WHERE id=:id
-        """,
-        {
-            "id": student_id
-        },
-        True,
-        True
-    )
-
-    if not student:
-
-        return jsonify(
-            ok=False,
-            error="Student not found."
-        ), 404
-
-    q(
-        """
-        UPDATE students
-        SET
-            name=:name,
-            email=:email,
-            department=:department
-        WHERE id=:id
-        """,
-        {
-            "name": name,
-            "email": email,
-            "department": department,
-            "id": student_id
-        }
-    )
-
     password = password.strip() if isinstance(password, str) else ""
 
-    if password:
+    name = str(data.get("name", "")).strip()
+    email = str(data.get("email", "")).strip()
+    department = str(data.get("department", "")).strip()
 
-        q(
-            """
-            UPDATE users
-            SET password_hash=:p
-            WHERE student_id=:sid
-            """,
-            {
-                "p": generate_password_hash(
-                    password
-                ),
-                "sid": student_id
-            }
+    if not name:
+        return jsonify(
+            ok=False,
+            error="Student name is required."
+        ), 400
+
+    try:
+        # Keep profile and credential changes in one transaction.
+        with engine.begin() as conn:
+            student = conn.execute(
+                text("SELECT id FROM students WHERE id=:id"),
+                {"id": student_id},
+            ).mappings().first()
+
+            if not student:
+                return jsonify(
+                    ok=False,
+                    error="Student not found."
+                ), 404
+
+            conn.execute(
+                text("""
+                    UPDATE students
+                    SET name=:name, email=:email, department=:department
+                    WHERE id=:id
+                """),
+                {
+                    "name": name,
+                    "email": email,
+                    "department": department,
+                    "id": student_id,
+                },
+            )
+
+            if password:
+                conn.execute(
+                    text("""
+                        UPDATE users
+                        SET password_hash=:password_hash
+                        WHERE student_id=:student_id
+                    """),
+                    {
+                        "password_hash": generate_password_hash(password),
+                        "student_id": student_id,
+                    },
+                )
+
+        return jsonify(
+            ok=True,
+            message="Student updated successfully."
         )
 
-    return jsonify(
-        ok=True,
-        message="Student updated successfully."
-    )
+    except Exception:
+        app.logger.exception("Student update failed")
+        return jsonify(
+            ok=False,
+            error="Student update failed. No changes were saved."
+        ), 500
+
 # =========================================================
 # DELETE STUDENT
 # =========================================================
