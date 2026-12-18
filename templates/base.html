@@ -3,81 +3,94 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-
-<title>FaceAttend</title>
-
+<meta name="theme-color" content="#f5f5f0">
+<title>FaceAttend · Attendance Management</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-
 <body>
-
+<a class="skip-link" href="#main-content">Skip to content</a>
 <header class="topbar">
-
-  <a class="brand" href="{{ url_for('home') }}">
-    FaceAttend
+  <a class="brand" href="{{ url_for('home') }}" aria-label="FaceAttend home">
+    <span class="brand-mark" aria-hidden="true">F</span>
+    <span>Face<span class="brand-accent">Attend</span><small>SMART ATTENDANCE</small></span>
   </a>
-
-  <nav>
-
-    {% set u = current_user() %}
-
-    {% if u %}
-
-      {% if u.role == 'admin' %}
-
-        <a href="{{ url_for('admin_dashboard') }}">
-          Dashboard
-        </a>
-
-        <a href="{{ url_for('register_page') }}">
-          Register Student
-        </a>
-
-        <a href="{{ url_for('attendance_page') }}">
-          Take Attendance
-        </a>
-
-        <a href="{{ url_for('admin_dashboard') }}#qr">
-          QR Codes
-        </a>
-
-        <a href="{{ url_for('reports') }}">
-          Reports
-        </a>
-
-      {% else %}
-
-        <a href="{{ url_for('student_dashboard') }}">
-          My Dashboard
-        </a>
-
-        <a href="{{ url_for('student_dashboard') }}#scan-qr">
-          Scan QR
-        </a>
-
-      {% endif %}
-
-      <form method="post" action="{{ url_for('logout') }}" class="logout-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="nav-link-button">Logout</button>
-      </form>
-
+  {% set u = current_user() %}
+  {% if u %}
+  <button class="mobile-nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="primary-nav">☰</button>
+  <nav id="primary-nav" aria-label="Main navigation">
+    {% if u.role == 'admin' %}
+      <a href="{{ url_for('admin_dashboard') }}">Overview</a>
+      <a href="{{ url_for('register_page') }}">Register Student</a>
+      <a href="{{ url_for('attendance_page') }}">Take Attendance</a>
+      <a href="{{ url_for('admin_dashboard') }}#qr">QR Codes</a>
+      <a href="{{ url_for('reports') }}">Reports</a>
+    {% else %}
+      <a href="{{ url_for('student_dashboard') }}">My Dashboard</a>
+      <a href="{{ url_for('student_dashboard') }}#scan-qr">Scan QR</a>
     {% endif %}
-
+    <form method="post" action="{{ url_for('logout') }}" class="logout-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="nav-link-button">Sign out</button>
+    </form>
   </nav>
-
+  {% endif %}
+  <div class="header-actions">
+    <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark theme" title="Toggle theme"><span aria-hidden="true">◐</span><span class="theme-label">Theme</span></button>
+  </div>
 </header>
-
-<main class="container">
-
-  {% block content %}
-  {% endblock %}
-
+<main class="container" id="main-content">
+  {% block content %}{% endblock %}
 </main>
-
-
-{% block scripts %}
-{% endblock %}
-
+<footer class="app-footer"><span>FaceAttend</span><span>Attendance, made clearer.</span></footer>
+<script>
+(function () {
+  const root = document.body;
+  const toggle = document.getElementById("themeToggle");
+  const navToggle = document.querySelector(".mobile-nav-toggle");
+  const nav = document.getElementById("primary-nav");
+  let savedTheme = "light";
+  try { savedTheme = localStorage.getItem("faceattend-theme") || "light"; } catch (_) {}
+  function applyTheme(theme) {
+    root.dataset.theme = theme;
+    if (toggle) {
+      toggle.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
+      toggle.querySelector(".theme-label").textContent = theme === "dark" ? "Dark" : "Light";
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = theme === "dark" ? "#111a17" : "#f5f5f0";
+  }
+  applyTheme(savedTheme === "dark" ? "dark" : "light");
+  if (toggle) toggle.addEventListener("click", function () {
+    const next = root.dataset.theme === "dark" ? "light" : "dark";
+    applyTheme(next);
+    try { localStorage.setItem("faceattend-theme", next); } catch (_) {}
+  });
+  if (navToggle && nav) navToggle.addEventListener("click", function () {
+    const isOpen = nav.classList.toggle("is-open");
+    navToggle.setAttribute("aria-expanded", String(isOpen));
+    navToggle.setAttribute("aria-label", isOpen ? "Close navigation" : "Open navigation");
+    navToggle.textContent = isOpen ? "×" : "☰";
+  });
+  if (nav) {
+    const currentPath = window.location.pathname;
+    nav.querySelectorAll("a").forEach(function (link) {
+      try {
+        const target = new URL(link.href, window.location.origin);
+        if (target.pathname === currentPath && !target.hash) link.classList.add("is-current");
+      } catch (_) {}
+    });
+    nav.querySelectorAll("a").forEach(function (link) {
+      link.addEventListener("click", function () {
+        nav.classList.remove("is-open");
+        if (navToggle) navToggle.setAttribute("aria-expanded", "false");
+      });
+    });
+  }
+})();
+</script>
+{% block scripts %}{% endblock %}
 </body>
 </html>
