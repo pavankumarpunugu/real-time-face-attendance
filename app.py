@@ -106,7 +106,8 @@ CREATE TABLE IF NOT EXISTS users (
     username VARCHAR(100) UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'student',
-    student_id INTEGER
+    student_id INTEGER,
+    must_change_password BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE IF NOT EXISTS students (
@@ -174,7 +175,8 @@ CREATE TABLE IF NOT EXISTS users (
     username TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'student',
-    student_id INTEGER
+    student_id INTEGER,
+    must_change_password INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS students (
@@ -260,6 +262,10 @@ def init_db():
 
         if is_sqlite():
 
+            user_columns = conn.execute(text("PRAGMA table_info(users)")).fetchall()
+            if "must_change_password" not in {row[1] for row in user_columns}:
+                conn.execute(text("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0"))
+
             columns = conn.execute(
                 text("PRAGMA table_info(classes)")
             ).fetchall()
@@ -280,6 +286,9 @@ def init_db():
 
         else:
 
+            conn.execute(text(
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE"
+            ))
             conn.execute(
                 text(
                     "ALTER TABLE classes ADD COLUMN IF NOT EXISTS "
@@ -562,11 +571,11 @@ def login_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
 
-        if not current_user():
-
-            return redirect(
-                url_for("login")
-            )
+        user = current_user()
+        if not user:
+            return redirect(url_for("login"))
+        if user.get("must_change_password") and request.endpoint != "change_password":
+            return redirect(url_for("change_password"))
 
         return fn(*args, **kwargs)
 
@@ -608,6 +617,9 @@ def home():
         return redirect(
             url_for("login")
         )
+
+    if u.get("must_change_password"):
+        return redirect(url_for("change_password"))
 
     if u["role"] == "admin":
 
@@ -663,9 +675,9 @@ def login():
 
             session["user_id"] = u["id"]
 
-            return redirect(
-                url_for("home")
-            )
+            if u.get("must_change_password"):
+                return redirect(url_for("change_password"))
+            return redirect(url_for("home"))
 
         error = (
             "Invalid username or password."
@@ -675,6 +687,29 @@ def login():
         "login.html",
         error=error
     )
+
+
+@app.route("/change-password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    user = current_user()
+    error = None
+    if request.method == "POST":
+        submitted = request.form.get("csrf_token", "")
+        token = session.get("csrf_token", "")
+        if not submitted or not token or not secrets.compare_digest(submitted, token):
+            return "Invalid or missing CSRF token.", 400
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm_password", "")
+        if len(password) < 12:
+            error = "Use at least 12 characters."
+        elif password != confirm:
+            error = "The passwords do not match."
+        else:
+            q("UPDATE users SET password_hash=:p, must_change_password=FALSE WHERE id=:id",
+              {"p": generate_password_hash(password), "id": user["id"]})
+            return redirect(url_for("home"))
+    return render_template("change_password.html", error=error)
 
 
 @app.route("/logout", methods=["POST"])
@@ -2123,6 +2158,29 @@ def edit_student(student_id):
             ok=False,
             error="Student update failed. No changes were saved."
         ), 500
+
+@app.route("/api/students/<int:student_id>/reset-password", methods=["POST"])
+@admin_required
+def reset_student_password(student_id):
+    submitted = request.headers.get("X-CSRF-Token", "")
+    token = session.get("csrf_token", "")
+    if not submitted or not token or not secrets.compare_digest(submitted, token):
+        return jsonify(ok=False, error="Invalid security token. Refresh and retry."), 403
+    temporary_password = secrets.token_urlsafe(15)
+    try:
+        with engine.begin() as conn:
+            result = conn.execute(
+                text("UPDATE users SET password_hash=:p, must_change_password=TRUE WHERE student_id=:sid AND role='student'"),
+                {"p": generate_password_hash(temporary_password), "sid": student_id}
+            )
+            if result.rowcount != 1:
+                return jsonify(ok=False, error="Student login account not found."), 404
+        return jsonify(ok=True, temporary_password=temporary_password,
+                       message="Password reset. Student must choose a new password at next login.")
+    except Exception:
+        app.logger.exception("Student password reset failed")
+        return jsonify(ok=False, error="Password reset failed. Please try again."), 500
+
 
 # =========================================================
 # DELETE STUDENT
