@@ -2638,3 +2638,161 @@ body[data-theme="dark"] tr.low-attendance { background:rgba(201,79,67,.12); }
   .attendance-ring { width:78px; height:78px; flex-basis:78px; }
   .attendance-ring-inner strong { font-size:16px; }
 }
+
+
+/* =========================================================
+   FACEATTEND PREMIUM UI REFRESH — lightweight motion system
+   GPU-friendly transforms/opacity; no continuous blur filters.
+========================================================= */
+:root {
+  --fa-bg: #080f1f;
+  --fa-surface: #101b30;
+  --fa-surface-2: #14223b;
+  --fa-border: rgba(148, 181, 235, .16);
+  --fa-text: #edf4ff;
+  --fa-muted: #9aacc8;
+  --fa-blue: #4f8cff;
+  --fa-cyan: #35d6e8;
+  --fa-violet: #8b7cff;
+  --fa-shadow: 0 18px 48px rgba(0, 0, 0, .22);
+}
+html { color-scheme: light; }
+body {
+  color: #edf4ff;
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(48, 104, 210, .20), transparent 38%),
+    radial-gradient(ellipse at 92% 18%, rgba(28, 183, 206, .10), transparent 34%),
+    #080f1f;
+  background-attachment: scroll;
+  font-family: "DM Sans", Inter, Arial, sans-serif;
+}
+.topbar {
+  background: rgba(8, 15, 31, .94);
+  border-bottom: 1px solid rgba(148, 181, 235, .13);
+  box-shadow: 0 8px 24px rgba(0,0,0,.16);
+  backdrop-filter: none;
+}
+.brand { letter-spacing: -.04em; }
+.brand-mark {
+  background: linear-gradient(135deg, #4f8cff, #35d6e8);
+  box-shadow: 0 6px 18px rgba(53,214,232,.20);
+}
+nav a { color: #b7c7e2; transition: color .18s ease, background .18s ease; }
+nav a:hover, nav a.is-current { color: #fff; }
+.container { animation: faPageIn .38s ease-out both; }
+@keyframes faPageIn { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+h1, h2, h3 { color: #f2f6ff; letter-spacing: -.035em; }
+.muted, .card span, .card small { color: var(--fa-muted); }
+.eyebrow { color: #69c9ff; }
+.panel, .card, .login-card, .admin-tabs {
+  color: var(--fa-text);
+  background: linear-gradient(145deg, rgba(18,31,54,.97), rgba(13,24,43,.97));
+  border: 1px solid var(--fa-border);
+  box-shadow: var(--fa-shadow);
+  backdrop-filter: none;
+}
+.panel { border-radius: 20px; }
+.card {
+  border-radius: 19px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.17);
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.card:hover { transform: translateY(-3px); border-color: rgba(83,174,255,.38); box-shadow: 0 17px 36px rgba(0,0,0,.24); }
+.card strong { color: #f4f8ff; }
+.card::before { height: 3px; background: linear-gradient(90deg, var(--fa-blue), var(--fa-cyan)); }
+.cards .card:nth-child(2)::before, .cards .card:nth-child(3)::before, .cards .card:nth-child(4)::before {
+  background: linear-gradient(90deg, var(--fa-blue), var(--fa-cyan));
+}
+.admin-tabs { background: rgba(16,27,48,.92); }
+.admin-tab-btn { color: #a9bad5; transition: background .18s ease, color .18s ease; }
+.admin-tab-btn:hover, .admin-tab-btn.active { color: #fff; background: #203454; box-shadow: none; }
+input, select, textarea {
+  color: #f2f6ff;
+  background: #0b1629;
+  border: 1px solid rgba(151,180,225,.24);
+  border-radius: 12px;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+input::placeholder, textarea::placeholder { color: #7286a7; }
+input:focus, select:focus, textarea:focus {
+  background: #0d1a30;
+  border-color: #55a4ff;
+  box-shadow: 0 0 0 3px rgba(79,140,255,.17);
+}
+label { color: #dce8fa; }
+button, .button {
+  border-radius: 12px;
+  transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+}
+button:not(:disabled):hover, .button:hover { transform: translateY(-1px); filter: brightness(1.07); }
+button:not(:disabled):active, .button:active { transform: translateY(0) scale(.985); }
+.primary, .success {
+  background: linear-gradient(110deg, #397cf4, #2abed2);
+  color: white;
+  box-shadow: 0 8px 20px rgba(46,132,229,.20);
+}
+.secondary { background: #203454; color: #eaf3ff; border: 1px solid var(--fa-border); }
+.result-box, .status, .samples, .hint {
+  color: #c6d6ee;
+  background: rgba(10,22,40,.72);
+  border: 1px solid rgba(148,181,235,.14);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+table { color: #dce8fa; }
+th { color: #9db6d9; }
+td { border-color: rgba(148,181,235,.12); }
+tr:hover td { background: rgba(79,140,255,.055); }
+.login-card {
+  max-width: 460px;
+  margin: 64px auto;
+  padding: 38px;
+  border-radius: 24px;
+  box-shadow: 0 24px 70px rgba(0,0,0,.32);
+  animation: faLoginIn .48s cubic-bezier(.2,.75,.25,1) both;
+}
+@keyframes faLoginIn { from { opacity: 0; transform: translateY(14px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+/* Disable the old expensive animated blurred blobs behind the login card. */
+.login-card::before, .login-card::after { display: none; }
+.login-badge {
+  background: linear-gradient(135deg, #397cf4, #27c4d8);
+  background-size: auto;
+  animation: faBadgeIn .45s ease-out both;
+  box-shadow: 0 10px 28px rgba(53,164,255,.25);
+}
+@keyframes faBadgeIn { from { opacity: 0; transform: scale(.88) rotate(-5deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+.login-card h1 {
+  background: linear-gradient(90deg, #70aaff, #55d8e5);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.login-card form { margin-top: 22px; }
+.login-card input { min-height: 48px; }
+.login-card button { min-height: 48px; font-weight: 700; }
+.camera, .camera-wrapper {
+  background: #07101e;
+  border: 1px solid rgba(97,164,255,.22);
+  border-radius: 18px;
+}
+.camera video { border-radius: 14px; }
+.camera-glow { display: none; }
+.face-frame, .qr-frame {
+  animation: qrFramePulse 2.4s ease-in-out infinite;
+  box-shadow: 0 0 0 9999px rgba(0,0,0,.16), 0 0 16px rgba(53,214,232,.24);
+}
+.qr-frame { border-color: #35d6e8; }
+.app-footer { color: #8297b8; border-top: 1px solid rgba(148,181,235,.10); }
+.theme-toggle, .mobile-nav-toggle { color: #dceaff; background: #172945; border: 1px solid var(--fa-border); }
+/* Keep state changes animated, but respect system accessibility settings. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+@media (max-width: 700px) {
+  .login-card { margin: 28px auto; padding: 26px 22px; }
+  .container { margin-top: 22px; }
+}
