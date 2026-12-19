@@ -504,6 +504,7 @@ const MODEL_URL =
     "https://justadudewhohacks.github.io/face-api.js/models";
 
 const MATCH_THRESHOLD = 0.55;
+let lastQrScanAt = 0;
 
 
 /* =========================================================
@@ -944,43 +945,36 @@ function stopAll() {
 ========================================================= */
 
 function scanQrFrame() {
+    if (phase !== "qr") return;
 
-    if (phase !== "qr") {
-        return;
-    }
-
+    // QR decoding is CPU-heavy; 8 scans/sec is responsive without decoding
+    // every display frame. Decode a smaller image instead of full camera size.
+    const now = performance.now();
     if (
-        qrVideo.readyState === qrVideo.HAVE_ENOUGH_DATA &&
-        qrVideo.videoWidth > 0
+        qrVideo.readyState >= qrVideo.HAVE_ENOUGH_DATA &&
+        qrVideo.videoWidth > 0 &&
+        now - lastQrScanAt >= 125
     ) {
-
-        qrCanvas.width = qrVideo.videoWidth;
-        qrCanvas.height = qrVideo.videoHeight;
-
-        qrCanvasCtx.drawImage(
-            qrVideo, 0, 0, qrCanvas.width, qrCanvas.height
-        );
-
-        const imageData = qrCanvasCtx.getImageData(
-            0, 0, qrCanvas.width, qrCanvas.height
-        );
-
-        const code = window.jsQR(
-            imageData.data, imageData.width, imageData.height
-        );
-
-        if (code && code.data) {
-
-            handleQrDetected(code.data);
-
-            return;
-
+        lastQrScanAt = now;
+        const scale = Math.min(1, 480 / qrVideo.videoWidth, 360 / qrVideo.videoHeight);
+        const width = Math.max(1, Math.round(qrVideo.videoWidth * scale));
+        const height = Math.max(1, Math.round(qrVideo.videoHeight * scale));
+        if (qrCanvas.width !== width || qrCanvas.height !== height) {
+            qrCanvas.width = width;
+            qrCanvas.height = height;
         }
-
+        qrCanvasCtx.drawImage(qrVideo, 0, 0, width, height);
+        const imageData = qrCanvasCtx.getImageData(0, 0, width, height);
+        const code = window.jsQR(
+            imageData.data, imageData.width, imageData.height,
+            { inversionAttempts: "dontInvert" }
+        );
+        if (code && code.data) {
+            handleQrDetected(code.data);
+            return;
+        }
     }
-
     qrFrameHandle = requestAnimationFrame(scanQrFrame);
-
 }
 
 
