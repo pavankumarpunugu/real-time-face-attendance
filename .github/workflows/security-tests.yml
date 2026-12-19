@@ -31,5 +31,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "Flask>=3.1,<4" "SQLAlchemy>=2.0,<3" "qrcode[pil]>=7.4,<8"
 
+      - name: Compile application and face engine
+        run: python -m compileall -q app.py face_engine.py
+
       - name: Run security regression tests
         run: python -m unittest discover -s tests -v
