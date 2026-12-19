@@ -8,7 +8,9 @@ import binascii
 import hashlib
 import json
 import threading
+from io import BytesIO
 
+from PIL import Image, UnidentifiedImageError
 import cv2
 import numpy as np
 from mtcnn import MTCNN
@@ -113,14 +115,22 @@ def decode_image(data_url):
         raw = base64.b64decode(encoded, validate=True)
         if len(raw) > 1_000_000:
             raise ValueError("The camera image is too large. Please retry with a smaller frame.")
+
+        # Inspect image headers before OpenCV allocates the decoded pixel buffer.
+        # This prevents small, highly-compressed images with huge dimensions
+        # from causing disproportionate memory use during decode.
+        with Image.open(BytesIO(raw)) as image_header:
+            if image_header.format not in ("JPEG", "PNG"):
+                raise ValueError("Only JPEG or PNG camera images are supported.")
+            width, height = image_header.size
+            if width > 1280 or height > 720:
+                raise ValueError("Camera image dimensions must not exceed 1280 x 720.")
+
         image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
-    except (ValueError, binascii.Error) as exc:
+    except (ValueError, binascii.Error, OSError, UnidentifiedImageError) as exc:
         raise ValueError("The submitted camera image is invalid.") from exc
     if image is None:
         raise ValueError("The submitted camera image could not be decoded.")
-    height, width = image.shape[:2]
-    if width > 1280 or height > 720:
-        raise ValueError("Camera image dimensions must not exceed 1280 x 720.")
     return image
 
 
