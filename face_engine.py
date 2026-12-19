@@ -18,6 +18,7 @@ from mtcnn import MTCNN
 # enrolled face data changes in the database.
 _detector = None
 _detector_lock = threading.Lock()
+_detector_inference_lock = threading.Lock()
 _model_lock = threading.RLock()
 _cached_model_fingerprint = None
 _cached_recognizer = None
@@ -125,7 +126,10 @@ def decode_image(data_url):
 
 def extract_face(image):
     rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-    detections = _get_detector().detect_faces(rgb)
+    # Keras/TensorFlow-backed MTCNN inference is shared within a worker;
+    # serialize access to avoid concurrent calls into the same model instance.
+    with _detector_inference_lock:
+        detections = _get_detector().detect_faces(rgb)
     if not detections:
         raise ValueError("No face detected. Move into the camera frame and try again.")
     detections.sort(key=lambda item: item.get("confidence", 0), reverse=True)
