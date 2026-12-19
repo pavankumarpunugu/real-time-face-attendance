@@ -1012,6 +1012,14 @@
 
 
                         <button
+                            class="secondary"
+                            type="button"
+                            onclick='resetStudentPassword({{ s.id }}, {{ s.name|tojson }})'
+                        >
+                            Reset password
+                        </button>
+
+                        <button
                             class="danger"
                             onclick='deleteStudent(
                                 {{ s.id }},
@@ -1066,7 +1074,23 @@
 </script>
 
 <script>
+const ADMIN_CSRF_TOKEN = {{ csrf_token()|tojson }};
 
+async function resetStudentPassword(studentId, studentName) {
+    if (!confirm("Reset the login password for " + studentName + "? The current password will stop working immediately.")) return;
+    try {
+        const response = await fetch("/api/students/" + studentId + "/reset-password", {
+            method: "POST", credentials: "same-origin",
+            headers: { "X-CSRF-Token": ADMIN_CSRF_TOKEN }
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || "Password reset failed.");
+        window.prompt("Temporary password for " + studentName + ". Copy it now; it will not be shown again.", data.temporary_password);
+        alert(data.message);
+    } catch (error) {
+        alert(error.message || "Password reset failed.");
+    }
+}
 
 /* =========================================================
    ADMIN SECTION TABS
