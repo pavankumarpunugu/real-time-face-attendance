@@ -5,6 +5,7 @@ The detector and matcher are intentionally CPU/memory-light for small hosts.
 """
 import base64
 import binascii
+import hashlib
 import json
 import threading
 from io import BytesIO
@@ -19,6 +20,7 @@ _detector = None
 _detector_lock = threading.Lock()
 _detector_inference_lock = threading.Lock()
 _model_lock = threading.RLock()
+_cached_model_fingerprint = None
 _cached_recognizer = None
 _cached_students_by_id = {}
 
@@ -50,16 +52,31 @@ def _get_detector():
 
 
 def _get_trained_recognizer(students):
+    global _cached_model_fingerprint
     global _cached_recognizer
     global _cached_students_by_id
-    if students is None:
-        raise ValueError("The face model needs to be initialized. Retry shortly.")
 
-    # Enrollment/deletion routes explicitly invalidate this process-local
-    # cache. Avoid hashing every student's large JSON face payload on every
-    # attendance frame; that work was a hidden per-request CPU bottleneck.
     with _model_lock:
-        if _cached_recognizer is not None:
+        # Normal attendance requests pass None and reuse the process-local
+        # model without loading/hashing all students' large face JSON payloads.
+        if students is None:
+            if _cached_recognizer is None:
+                raise ValueError("The face model needs to be initialized. Retry shortly.")
+            return _cached_recognizer, _cached_students_by_id
+
+        # Compute a fingerprint only when a caller explicitly supplies the
+        # enrollment list (initial build or refresh), never on each frame.
+        digest = hashlib.sha256()
+        for student in students:
+            for value in (
+                student["id"], student.get("name", ""),
+                student.get("roll_no", ""), student["face_embeddings"]
+            ):
+                digest.update(str(value).encode("utf-8"))
+                digest.update(b"\\0")
+        fingerprint = digest.hexdigest()
+
+        if _cached_recognizer is not None and fingerprint == _cached_model_fingerprint:
             return _cached_recognizer, _cached_students_by_id
 
         training_faces, labels = [], []
@@ -79,6 +96,7 @@ def _get_trained_recognizer(students):
                 continue
 
         if not training_faces:
+            _cached_model_fingerprint = fingerprint
             _cached_recognizer = None
             _cached_students_by_id = {}
             raise ValueError(
@@ -95,6 +113,7 @@ def _get_trained_recognizer(students):
         recognizer = cv2.face.LBPHFaceRecognizer_create()
         recognizer.train(training_faces, np.asarray(labels, dtype=np.int32))
 
+        _cached_model_fingerprint = fingerprint
         _cached_recognizer = recognizer
         _cached_students_by_id = student_by_id
         return recognizer, student_by_id
