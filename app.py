@@ -28,6 +28,20 @@ from werkzeug.security import (
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 
+# TensorFlow/MTCNN and numerical libraries can otherwise create large native
+# thread pools on small instances. Set conservative defaults before importing
+# face_engine (which imports MTCNN/TensorFlow). Explicit deployment settings
+# still take precedence.
+for _thread_env in (
+    "OMP_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+    "TF_NUM_INTRAOP_THREADS",
+    "TF_NUM_INTEROP_THREADS",
+):
+    os.environ.setdefault(_thread_env, "1")
+
 from face_engine import prepare_face_samples, recognize_face
 
 
@@ -38,6 +52,15 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = int(
     os.environ.get("MAX_CONTENT_LENGTH", str(2 * 1024 * 1024))
 )
+
+
+@app.errorhandler(413)
+def request_too_large(_error):
+    """Keep API clients on a predictable JSON error contract."""
+    if request.path.startswith("/api/"):
+        return jsonify(ok=False, error="Request is too large. Reduce the camera image size and retry."), 413
+    return "Request too large.", 413
+
 
 app.secret_key = os.environ.get(
     "SECRET_KEY",
