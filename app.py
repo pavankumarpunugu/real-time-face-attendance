@@ -3,6 +3,7 @@ import json
 import secrets
 import io
 import base64
+import hashlib
 
 from datetime import datetime, date, timedelta
 from zoneinfo import ZoneInfo
@@ -2346,6 +2347,42 @@ def recognize_face_api():
     if not isinstance(data, dict) or not isinstance(data.get("frame"), str):
         return jsonify(ok=False, error="A valid camera frame is required."), 400
 
+    user = current_user()
+    qr_token_hash = None
+    if user["role"] == "student":
+        # A student face check must be tied to the exact live QR token. This
+        # prevents a standalone face API call from authorizing later attendance.
+        qr_token = data.get("qr_token")
+        if not isinstance(qr_token, str) or not qr_token.strip():
+            session.pop("face_verified_student_id", None)
+            session.pop("face_verified_at", None)
+            session.pop("face_verified_qr_hash", None)
+            return jsonify(ok=False, error="Scan your teacher's QR code before face verification."), 400
+        qr_token = qr_token.strip()
+        qr_row = q(
+            """
+            SELECT q.expires_at, c.class_date, c.start_time
+            FROM qr_tokens q
+            JOIN classes c ON c.id=q.class_id
+            WHERE q.token=:token
+            """,
+            {"token": qr_token},
+            True,
+            True
+        )
+        if not qr_row:
+            return jsonify(ok=False, error="Invalid or unrecognized QR code."), 404
+        qr_expiry = parse_db_datetime(qr_row["expires_at"])
+        now = india_now().replace(tzinfo=None)
+        if now >= qr_expiry:
+            return jsonify(ok=False, error="This QR code has expired. Ask your teacher to generate a new one."), 400
+        if str(qr_row["class_date"])[:10] != today_string():
+            return jsonify(ok=False, error="This QR code is not valid for today's class."), 400
+        window_error = attendance_window_error(qr_row, now)
+        if window_error:
+            return jsonify(ok=False, error=window_error), 400
+        qr_token_hash = hashlib.sha256(qr_token.encode("utf-8")).hexdigest()
+
     try:
         # Load all enrollment payloads only when the process-local LBPH model
         # needs a first build or was invalidated by student enrollment/deletion.
@@ -2361,8 +2398,10 @@ def recognize_face_api():
             ok=False,
             error="Face recognition failed. Please try again."
         ), 500
-    user = current_user()
     if student is None:
+        session.pop("face_verified_student_id", None)
+        session.pop("face_verified_at", None)
+        session.pop("face_verified_qr_hash", None)
         # Record only the matcher outcome and numeric score. Never log frames,
         # face crops, embeddings, names, roll numbers, or student identifiers.
         app.logger.info(
@@ -2375,11 +2414,18 @@ def recognize_face_api():
         # Student sessions may verify only their own face. Do not disclose
         # another student's identity through the recognition endpoint.
         if int(student["id"]) != int(user["student_id"] or 0):
+            session.pop("face_verified_student_id", None)
+            session.pop("face_verified_at", None)
+            session.pop("face_verified_qr_hash", None)
             app.logger.info(
                 "Face verification rejected: role=student reason=identity_mismatch distance=%.2f",
                 float(distance)
             )
             return jsonify(ok=True, matched=False, distance=round(distance, 2))
+        # Short-lived, session-bound proof, tied to the exact QR token.
+        session["face_verified_student_id"] = int(user["student_id"])
+        session["face_verified_at"] = india_now().timestamp()
+        session["face_verified_qr_hash"] = qr_token_hash
         app.logger.info(
             "Face verification accepted: role=student distance=%.2f", float(distance)
         )
@@ -3516,6 +3562,26 @@ def qr_mark_attendance():
             ok=False,
             error="Missing QR code."
         ), 400
+
+    # Face verification is enforced on the server, not merely by browser JS.
+    # Consume the proof on this attempt to prevent replaying a successful match.
+    verified_student_id = session.pop("face_verified_student_id", None)
+    verified_at = session.pop("face_verified_at", None)
+    verified_qr_hash = session.pop("face_verified_qr_hash", None)
+    expected_qr_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    now_epoch = india_now().timestamp()
+    if (
+        verified_student_id != int(u["student_id"])
+        or not isinstance(verified_at, (int, float))
+        or now_epoch < verified_at
+        or now_epoch - verified_at > 120
+        or not isinstance(verified_qr_hash, str)
+        or not secrets.compare_digest(verified_qr_hash, expected_qr_hash)
+    ):
+        return jsonify(
+            ok=False,
+            error="Face verification is required. Scan the QR code and verify your face again."
+        ), 403
 
     qr_row = q(
         """
