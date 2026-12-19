@@ -1,7 +1,7 @@
-"""Server-side face detection and recognition for the attendance application.
+"""Fast server-side face localization and identity matching.
 
-MTCNN detects faces. OpenCV LBPH performs identity matching; MTCNN itself is
-not a face-recognition/identity model.
+OpenCV Haar cascade locates the face; OpenCV LBPH performs identity matching.
+The detector and matcher are intentionally CPU/memory-light for small hosts.
 """
 import base64
 import binascii
@@ -13,7 +13,7 @@ from io import BytesIO
 from PIL import Image, UnidentifiedImageError
 import cv2
 import numpy as np
-# OpenCV's bundled Haar cascade avoids loading TensorFlow/MTCNN on the
+# OpenCV's bundled Haar cascade avoids loading a TensorFlow-backed detector on the
 # 512 MB Render instance. LBPH remains the identity matcher; the cascade is
 # only the fast face-localization stage.
 _detector = None
@@ -147,7 +147,7 @@ def extract_face(image):
         raise ValueError("The camera image is empty.")
 
     # Detect on a smaller grayscale frame: this is much cheaper than running
-    # a TensorFlow neural detector on every enrollment/attendance request.
+    # a neural-network detector on every enrollment/attendance request.
     height, width = image.shape[:2]
     scale = min(1.0, 480.0 / max(width, height))
     if scale < 1.0:
