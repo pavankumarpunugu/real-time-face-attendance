@@ -1050,7 +1050,7 @@ async function handleQrDetected(token) {
 
 /* =========================================================
    SERVER-SIDE FACE VERIFICATION
-   MTCNN detects the face and OpenCV LBPH matches it in Flask.
+   OpenCV locates the face and LBPH matches it in Flask.
 ========================================================= */
 
 async function loadFaceModels() {
