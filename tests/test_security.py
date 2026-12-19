@@ -137,19 +137,23 @@ class SecurityRegressionTests(unittest.TestCase):
 
     def test_student_recognition_does_not_disclose_another_student(self):
         self.login_as_student()
+        token = self.create_live_qr_fixture()
+        fixed_now = attendance_app.datetime(2026, 12, 19, 10, 5, tzinfo=attendance_app.IST)
         other_student = {
             "id": self.student_id + 1000,
             "name": "Other Student",
             "roll_no": "OTHER-ROLL",
         }
-        with patch.object(
-            attendance_app,
-            "recognize_face",
-            return_value=(other_student, 12.5),
-        ):
+        with patch.object(attendance_app, "india_now", return_value=fixed_now), \
+             patch.object(attendance_app, "today_string", return_value="2026-12-19"), \
+             patch.object(
+                 attendance_app,
+                 "recognize_face",
+                 return_value=(other_student, 12.5),
+             ):
             response = self.client.post(
                 "/api/face/recognize",
-                json={"frame": "test-frame"},
+                json={"frame": "test-frame", "qr_token": token},
             )
 
         self.assertEqual(response.status_code, 200)
@@ -162,14 +166,18 @@ class SecurityRegressionTests(unittest.TestCase):
 
     def test_face_recognition_error_does_not_expose_internal_details(self):
         self.login_as_student()
-        with patch.object(
-            attendance_app,
-            "recognize_face",
-            side_effect=RuntimeError("database password leaked"),
-        ):
+        token = self.create_live_qr_fixture()
+        fixed_now = attendance_app.datetime(2026, 12, 19, 10, 5, tzinfo=attendance_app.IST)
+        with patch.object(attendance_app, "india_now", return_value=fixed_now), \
+             patch.object(attendance_app, "today_string", return_value="2026-12-19"), \
+             patch.object(
+                 attendance_app,
+                 "recognize_face",
+                 side_effect=RuntimeError("database password leaked"),
+             ):
             response = self.client.post(
                 "/api/face/recognize",
-                json={"frame": "test-frame"},
+                json={"frame": "test-frame", "qr_token": token},
             )
 
         self.assertEqual(response.status_code, 500)
