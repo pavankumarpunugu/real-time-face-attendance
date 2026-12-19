@@ -976,7 +976,7 @@ async function scanFaceForQr() {
         const message = match.matched
             ? "This face belongs to another registered student. Please try again."
             : "Face not recognized. Look directly at the camera and try again.";
-        if (!registerFailedAttempt(message)) setTimeout(scanFaceForQr, 500);
+        if (!registerFailedAttempt(message)) setTimeout(scanFaceForQr, 1000);
     } catch (error) {
         console.error("Server-side face verification error:", error);
         faceRecognitionRunning = false;
