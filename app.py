@@ -28,10 +28,8 @@ from werkzeug.security import (
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 
-# TensorFlow/MTCNN and numerical libraries can otherwise create large native
-# thread pools on small instances. Set conservative defaults before importing
-# face_engine (which imports MTCNN/TensorFlow). Explicit deployment settings
-# still take precedence.
+# Numerical libraries can otherwise create large native thread pools on small
+# instances. Explicit deployment settings still take precedence.
 for _thread_env in (
     "OMP_NUM_THREADS",
     "OPENBLAS_NUM_THREADS",
@@ -2306,7 +2304,7 @@ def recognition_data():
 
 
 # =========================================================
-# SERVER-SIDE FACE RECOGNITION (MTCNN + OPENCV LBPH)
+# SERVER-SIDE FACE RECOGNITION (OPENCV HAAR + LBPH)
 # =========================================================
 
 @app.route("/api/face/recognize", methods=["POST"])
@@ -3327,7 +3325,7 @@ def ai_insights():
                 "(last 7 days vs historical average)"
             ),
             "face_model": (
-                "MTCNN face detection with OpenCV LBPH recognition"
+                "OpenCV Haar face detection with OpenCV LBPH recognition"
             )
         }
     )
