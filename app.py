@@ -33,6 +33,12 @@ from face_engine import prepare_face_samples, recognize_face
 
 app = Flask(__name__)
 
+# Reject oversized request bodies before Flask parses JSON or image payloads.
+# 2 MiB comfortably covers the current three-frame JPEG enrollment flow.
+app.config["MAX_CONTENT_LENGTH"] = int(
+    os.environ.get("MAX_CONTENT_LENGTH", str(2 * 1024 * 1024))
+)
+
 app.secret_key = os.environ.get(
     "SECRET_KEY",
     secrets.token_hex(32)
@@ -1927,6 +1933,11 @@ def create_student():
     ).strip()
 
     face_frames = data.get("face_frames")
+    if not isinstance(face_frames, list) or not 3 <= len(face_frames) <= 8:
+        return jsonify(
+            ok=False,
+            error="Submit between 3 and 8 face samples."
+        ), 400
 
     if not roll_no or not name:
         return jsonify(ok=False, error="Roll number and name are required."), 400
@@ -2220,10 +2231,13 @@ def recognition_data():
 @app.route("/api/face/recognize", methods=["POST"])
 @login_required
 def recognize_face_api():
-    data = request.get_json(force=True) or {}
-    rows = q("SELECT id, roll_no, name, face_embeddings FROM students", fetch=True)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("frame"), str):
+        return jsonify(ok=False, error="A valid camera frame is required."), 400
+
     try:
-        student, distance = recognize_face(data.get("frame"), rows)
+        rows = q("SELECT id, roll_no, name, face_embeddings FROM students", fetch=True)
+        student, distance = recognize_face(data["frame"], rows)
     except ValueError as exc:
         return jsonify(ok=False, error=str(exc)), 400
     except Exception:
