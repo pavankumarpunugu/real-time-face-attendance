@@ -1091,8 +1091,8 @@ async function scanFaceForQr() {
         const canvas = document.createElement("canvas");
         const scale = Math.min(
             1,
-            1280 / qrVideo.videoWidth,
-            720 / qrVideo.videoHeight
+            480 / qrVideo.videoWidth,
+            360 / qrVideo.videoHeight
         );
         canvas.width = Math.round(qrVideo.videoWidth * scale);
         canvas.height = Math.round(qrVideo.videoHeight * scale);
@@ -1102,7 +1102,7 @@ async function scanFaceForQr() {
         const response = await fetch("/api/face/recognize", {
             method: "POST", credentials: "same-origin",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({frame: canvas.toDataURL("image/jpeg", 0.82)})
+            body: JSON.stringify({frame: canvas.toDataURL("image/jpeg", 0.68)})
         });
         const match = await response.json();
         if (!response.ok) throw new Error(match.error || "Face verification failed.");
@@ -1119,12 +1119,12 @@ async function scanFaceForQr() {
         const message = match.matched
             ? "This face belongs to another registered student. Please try again."
             : "Face not recognized. Look directly at the camera and try again.";
-        if (!registerFailedAttempt(message)) setTimeout(scanFaceForQr, 900);
+        if (!registerFailedAttempt(message)) setTimeout(scanFaceForQr, 500);
     } catch (error) {
         console.error("Server-side face verification error:", error);
         faceRecognitionRunning = false;
         if (phase === "face" && !registerFailedAttempt(error.message || "Recognition error. Retrying...")) {
-            setTimeout(scanFaceForQr, 1200);
+            setTimeout(scanFaceForQr, 700);
         }
     }
 }
