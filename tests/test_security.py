@@ -22,6 +22,8 @@ os.environ["ADMIN_PASSWORD"] = "test-admin-password-123"
 face_engine_stub = types.ModuleType("face_engine")
 face_engine_stub.prepare_face_samples = lambda *args, **kwargs: {}
 face_engine_stub.recognize_face = lambda *args, **kwargs: (None, 0.0)
+face_engine_stub.invalidate_recognizer_cache = lambda *args, **kwargs: None
+face_engine_stub.recognizer_is_ready = lambda *args, **kwargs: True
 sys.modules["face_engine"] = face_engine_stub
 
 import app as attendance_app  # noqa: E402
