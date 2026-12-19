@@ -156,7 +156,7 @@ class SecurityRegressionTests(unittest.TestCase):
                 json={"frame": "test-frame", "qr_token": token},
             )
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 200, response.get_json())
         payload = response.get_json()
         self.assertFalse(payload["matched"])
         self.assertNotIn("student_id", payload)
@@ -180,7 +180,7 @@ class SecurityRegressionTests(unittest.TestCase):
                 json={"frame": "test-frame", "qr_token": token},
             )
 
-        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.status_code, 500, response.get_json())
         payload = response.get_json()
         self.assertEqual(
             payload["error"],
