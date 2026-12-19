@@ -371,6 +371,119 @@ class SecurityRegressionTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def create_live_qr_fixture(self):
+        code = "QR-" + os.urandom(4).hex()
+        attendance_app.q(
+            "INSERT INTO subjects(code, name) VALUES (:code, 'QR Security Test')",
+            {"code": code},
+        )
+        subject = attendance_app.q(
+            "SELECT id FROM subjects WHERE code=:code",
+            {"code": code},
+            fetch=True,
+            one=True,
+        )
+        attendance_app.q(
+            """
+            INSERT INTO classes(subject_id, class_date, start_time, duration_minutes)
+            VALUES (:sid, '2026-12-19', '10:00', 60)
+            """,
+            {"sid": subject["id"]},
+        )
+        class_row = attendance_app.q(
+            "SELECT id FROM classes WHERE subject_id=:sid",
+            {"sid": subject["id"]},
+            fetch=True,
+            one=True,
+        )
+        token = "live-" + os.urandom(12).hex()
+        attendance_app.q(
+            """
+            INSERT INTO qr_tokens(class_id, subject_id, token, expires_at)
+            VALUES (:cid, :sid, :token, '2026-12-19T10:10:00')
+            """,
+            {"cid": class_row["id"], "sid": subject["id"], "token": token},
+        )
+        return token
+
+    def test_qr_attendance_cannot_bypass_face_verification(self):
+        self.login_as_student()
+        token = self.create_live_qr_fixture()
+        with patch.object(
+            attendance_app,
+            "india_now",
+            return_value=attendance_app.datetime(2026, 12, 19, 10, 5, tzinfo=attendance_app.IST),
+        ), patch.object(attendance_app, "today_string", return_value="2026-12-19"):
+            response = self.client.post("/api/qr/mark-attendance", json={"token": token})
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("Face verification is required", response.get_json()["error"])
+        self.assertEqual(
+            attendance_app.q(
+                "SELECT COUNT(*) AS count FROM attendance",
+                fetch=True,
+                one=True,
+            )["count"],
+            0,
+        )
+
+    def test_successful_face_verification_is_bound_to_qr_and_consumed_once(self):
+        self.login_as_student()
+        token = self.create_live_qr_fixture()
+        own_student = {
+            "id": self.student_id,
+            "name": "Test Student",
+            "roll_no": self.roll_no,
+        }
+        fixed_now = attendance_app.datetime(
+            2026, 12, 19, 10, 5, tzinfo=attendance_app.IST
+        )
+        with patch.object(attendance_app, "india_now", return_value=fixed_now), \\
+             patch.object(attendance_app, "today_string", return_value="2026-12-19"), \\
+             patch.object(attendance_app, "recognize_face", return_value=(own_student, 22.0)):
+            face_response = self.client.post(
+                "/api/face/recognize",
+                json={"frame": "test-frame", "qr_token": token},
+            )
+            self.assertEqual(face_response.status_code, 200)
+            self.assertTrue(face_response.get_json()["matched"])
+            attendance_response = self.client.post(
+                "/api/qr/mark-attendance",
+                json={"token": token},
+            )
+            self.assertEqual(attendance_response.status_code, 200)
+            self.assertTrue(attendance_response.get_json()["ok"])
+            replay_response = self.client.post(
+                "/api/qr/mark-attendance",
+                json={"token": token},
+            )
+            self.assertEqual(replay_response.status_code, 403)
+
+    def test_face_verification_for_another_qr_cannot_authorize_attendance(self):
+        self.login_as_student()
+        scanned_token = self.create_live_qr_fixture()
+        other_token = self.create_live_qr_fixture()
+        own_student = {
+            "id": self.student_id,
+            "name": "Test Student",
+            "roll_no": self.roll_no,
+        }
+        fixed_now = attendance_app.datetime(
+            2026, 12, 19, 10, 5, tzinfo=attendance_app.IST
+        )
+        with patch.object(attendance_app, "india_now", return_value=fixed_now), \\
+             patch.object(attendance_app, "today_string", return_value="2026-12-19"), \\
+             patch.object(attendance_app, "recognize_face", return_value=(own_student, 22.0)):
+            face_response = self.client.post(
+                "/api/face/recognize",
+                json={"frame": "test-frame", "qr_token": scanned_token},
+            )
+            self.assertEqual(face_response.status_code, 200)
+            mismatch = self.client.post(
+                "/api/qr/mark-attendance",
+                json={"token": other_token},
+            )
+        self.assertEqual(mismatch.status_code, 403)
+
     def test_attendance_override_rejects_malformed_json(self):
         self.login_as_admin()
         response = self.client.post(
