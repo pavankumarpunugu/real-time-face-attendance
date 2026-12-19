@@ -5,7 +5,6 @@ The detector and matcher are intentionally CPU/memory-light for small hosts.
 """
 import base64
 import binascii
-import hashlib
 import json
 import threading
 from io import BytesIO
@@ -20,14 +19,13 @@ _detector = None
 _detector_lock = threading.Lock()
 _detector_inference_lock = threading.Lock()
 _model_lock = threading.RLock()
-_cached_model_fingerprint = None
 _cached_recognizer = None
 _cached_students_by_id = {}
 
 
 def invalidate_recognizer_cache():
     """Force the next recognition request to rebuild after enrollment changes."""
-    global _cached_model_fingerprint, _cached_recognizer, _cached_students_by_id
+    global _cached_recognizer, _cached_students_by_id
     with _model_lock:
         _cached_model_fingerprint = None
         _cached_recognizer = None
@@ -52,7 +50,6 @@ def _get_detector():
 
 
 def _get_trained_recognizer(students):
-    global _cached_model_fingerprint
     global _cached_recognizer
     global _cached_students_by_id
     if students is None:
@@ -82,7 +79,7 @@ def _get_trained_recognizer(students):
                 continue
 
         if not training_faces:
-                _cached_recognizer = None
+            _cached_recognizer = None
             _cached_students_by_id = {}
             raise ValueError(
                 "No students are enrolled with the new Python face-recognition system. "
