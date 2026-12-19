@@ -47,7 +47,7 @@ Python version: **3.11.11** (see `.python-version`).
 3. OpenCV LBPH is used to compare a captured face with enrolled samples.
 4. The application associates a successful match with the authenticated attendance workflow.
 
-MTCNN detects faces; it does not identify a person's identity. LBPH performs the face matching in this project.
+Haar Cascade only detects faces; it does not identify a person. LBPH performs face matching. This is a lightweight CPU-based pipeline, not a deep-learning face-embedding model.
 
 ## Security and reliability work
 
