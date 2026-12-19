@@ -107,32 +107,39 @@ def _get_trained_recognizer(students):
 def decode_image(data_url):
     if not isinstance(data_url, str) or not data_url:
         raise ValueError("An image frame is required.")
+
+    encoded = data_url.split(",", 1)[1] if "," in data_url else data_url
+    # Reject oversized frames before decoding or allocating image buffers.
+    if len(encoded) > 1_500_000:
+        raise ValueError("The camera image is too large. Please retry with a smaller frame.")
+
     try:
-        encoded = data_url.split(",", 1)[1] if "," in data_url else data_url
-        # Reject oversized frames before decoding to avoid unnecessary memory use.
-        if len(encoded) > 1_500_000:
-            raise ValueError("The camera image is too large. Please retry with a smaller frame.")
         raw = base64.b64decode(encoded, validate=True)
-        if len(raw) > 1_000_000:
-            raise ValueError("The camera image is too large. Please retry with a smaller frame.")
-
-        # Inspect image headers before OpenCV allocates the decoded pixel buffer.
-        # This prevents small, highly-compressed images with huge dimensions
-        # from causing disproportionate memory use during decode.
-        with Image.open(BytesIO(raw)) as image_header:
-            if image_header.format not in ("JPEG", "PNG"):
-                raise ValueError("Only JPEG or PNG camera images are supported.")
-            width, height = image_header.size
-            if width > 1280 or height > 720:
-                raise ValueError("Camera image dimensions must not exceed 1280 x 720.")
-
-        image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
-    except (ValueError, binascii.Error, OSError, UnidentifiedImageError) as exc:
+    except (ValueError, binascii.Error) as exc:
         raise ValueError("The submitted camera image is invalid.") from exc
+
+    if len(raw) > 1_000_000:
+        raise ValueError("The camera image is too large. Please retry with a smaller frame.")
+
+    # Inspect image headers before OpenCV allocates the decoded pixel buffer.
+    # This prevents small, highly-compressed images with huge dimensions
+    # from causing disproportionate memory use during decode.
+    try:
+        with Image.open(BytesIO(raw)) as image_header:
+            image_format = image_header.format
+            width, height = image_header.size
+    except (OSError, UnidentifiedImageError) as exc:
+        raise ValueError("The submitted camera image is invalid.") from exc
+
+    if image_format not in ("JPEG", "PNG"):
+        raise ValueError("Only JPEG or PNG camera images are supported.")
+    if width > 1280 or height > 720:
+        raise ValueError("Camera image dimensions must not exceed 1280 x 720.")
+
+    image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         raise ValueError("The submitted camera image could not be decoded.")
     return image
-
 
 def extract_face(image):
     rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
