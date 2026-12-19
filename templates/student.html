@@ -959,7 +959,7 @@ async function scanFaceForQr() {
         const response = await fetch("/api/face/recognize", {
             method: "POST", credentials: "same-origin",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({frame: canvas.toDataURL("image/jpeg", 0.82)})
+            body: JSON.stringify({frame: canvas.toDataURL("image/jpeg", 0.82), qr_token: scannedToken})
         });
         const match = await response.json();
         if (!response.ok) throw new Error(match.error || "Face verification failed.");
