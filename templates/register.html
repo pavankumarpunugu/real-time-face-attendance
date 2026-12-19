@@ -187,7 +187,7 @@ captureBtn.addEventListener("click", () => {
         if (faceFrames.length === 3) {
             captureBtn.disabled = true;
             saveBtn.disabled = false;
-            setStatus("Three images captured. Python MTCNN will validate and extract the faces when you save.");
+            setStatus("Three images captured. The lightweight OpenCV Haar detector will validate and extract the faces when you save.");
         } else {
             setStatus(`Sample ${faceFrames.length} captured. Slightly change your face angle and capture again.`);
         }

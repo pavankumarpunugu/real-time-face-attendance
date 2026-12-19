@@ -33,7 +33,7 @@ This is a portfolio and learning project demonstrating Python backend developmen
 |---|---|
 | Backend | Python, Flask |
 | Database | SQLAlchemy, PostgreSQL, SQLite |
-| Computer vision | MTCNN face detection, OpenCV LBPH face matching |
+| Computer vision | OpenCV Haar face detection, OpenCV LBPH face matching |
 | Frontend | HTML, CSS, JavaScript |
 | QR workflow | qrcode, jsQR |
 | Deployment | Render, Gunicorn |
@@ -43,11 +43,11 @@ Python version: **3.11.11** (see `.python-version`).
 ## How face recognition works
 
 1. The student enrolls face samples through the camera.
-2. MTCNN is used to detect and crop faces.
+2. OpenCV Haar Cascade detects and crops faces.
 3. OpenCV LBPH is used to compare a captured face with enrolled samples.
 4. The application associates a successful match with the authenticated attendance workflow.
 
-MTCNN detects faces; it does not identify a person's identity. LBPH performs the face matching in this project.
+Haar Cascade only detects faces; it does not identify a person. LBPH performs face matching. This is a lightweight CPU-based pipeline, not a deep-learning face-embedding model.
 
 ## Security and reliability work
 

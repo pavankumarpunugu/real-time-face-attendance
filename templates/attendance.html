@@ -206,7 +206,7 @@ startButton.addEventListener("click", async () => {
         stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "user"}, audio: false});
         video.srcObject = stream;
         await video.play();
-        setStatus("Camera ready. Python MTCNN and OpenCV are verifying your face...");
+        setStatus("Camera ready. The lightweight OpenCV Haar + LBPH recognizer is verifying your face...");
         recognitionTimer = setInterval(recognizeAndMark, 1800);
     } catch (error) {
         setStatus("Camera error: " + error.message);
