@@ -153,15 +153,15 @@ function captureFrame() {
     const canvas = document.createElement("canvas");
     const scale = Math.min(
         1,
-        1280 / videoEl.videoWidth,
-        720 / videoEl.videoHeight
+        640 / videoEl.videoWidth,
+        480 / videoEl.videoHeight
     );
     canvas.width = Math.round(videoEl.videoWidth * scale);
     canvas.height = Math.round(videoEl.videoHeight * scale);
     canvas.getContext("2d").drawImage(
         videoEl, 0, 0, canvas.width, canvas.height
     );
-    return canvas.toDataURL("image/jpeg", 0.82);
+    return canvas.toDataURL("image/jpeg", 0.68);
 }
 
 startBtn.addEventListener("click", async () => {
@@ -200,7 +200,7 @@ saveBtn.addEventListener("click", async () => {
     }
     if (faceFrames.length < 3) { setStatus("Capture three face samples first."); return; }
     saveBtn.disabled = true;
-    setStatus("Sending samples to Flask. MTCNN is detecting faces...");
+    setStatus("Validating three face samples and creating the student account...");
     try {
         const response = await fetch("/api/students", {
             method: "POST", headers: {"Content-Type": "application/json"},
