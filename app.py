@@ -2361,15 +2361,28 @@ def recognize_face_api():
             ok=False,
             error="Face recognition failed. Please try again."
         ), 500
+    user = current_user()
     if student is None:
+        # Record only the matcher outcome and numeric score. Never log frames,
+        # face crops, embeddings, names, roll numbers, or student identifiers.
+        app.logger.info(
+            "Face verification rejected: role=%s reason=matcher_no_accepted_identity distance=%.2f",
+            user["role"], float(distance)
+        )
         return jsonify(ok=True, matched=False, distance=round(distance, 2))
 
-    user = current_user()
     if user["role"] == "student":
         # Student sessions may verify only their own face. Do not disclose
         # another student's identity through the recognition endpoint.
         if int(student["id"]) != int(user["student_id"] or 0):
+            app.logger.info(
+                "Face verification rejected: role=student reason=identity_mismatch distance=%.2f",
+                float(distance)
+            )
             return jsonify(ok=True, matched=False, distance=round(distance, 2))
+        app.logger.info(
+            "Face verification accepted: role=student distance=%.2f", float(distance)
+        )
         return jsonify(
             ok=True,
             matched=True,
