@@ -40,7 +40,12 @@ for _thread_env in (
 ):
     os.environ.setdefault(_thread_env, "1")
 
-from face_engine import prepare_face_samples, recognize_face
+from face_engine import (
+    prepare_face_samples,
+    recognize_face,
+    invalidate_recognizer_cache,
+    recognizer_is_ready,
+)
 
 
 app = Flask(__name__)
@@ -2062,6 +2067,7 @@ def create_student():
             error="Student registration failed. No records were saved."
         ), 500
 
+    invalidate_recognizer_cache()
     return jsonify(
         ok=True,
         student_id=sid,
@@ -2228,6 +2234,7 @@ def delete_student(student_id):
                 {"sid": student_id},
             )
 
+        invalidate_recognizer_cache()
         return jsonify(
             ok=True,
             message=f"Student {student['name']} deleted successfully."
@@ -2315,7 +2322,11 @@ def recognize_face_api():
         return jsonify(ok=False, error="A valid camera frame is required."), 400
 
     try:
-        rows = q("SELECT id, roll_no, name, face_embeddings FROM students", fetch=True)
+        # Load all enrollment payloads only when the process-local LBPH model
+        # needs a first build or was invalidated by student enrollment/deletion.
+        rows = None
+        if not recognizer_is_ready():
+            rows = q("SELECT id, roll_no, name, face_embeddings FROM students", fetch=True)
         student, distance = recognize_face(data["frame"], rows)
     except ValueError as exc:
         return jsonify(ok=False, error=str(exc)), 400
