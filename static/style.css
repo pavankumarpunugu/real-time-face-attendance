@@ -2999,3 +2999,80 @@ body[data-motion] .camera-glow {
     transform: none !important;
   }
 }
+
+
+/* FINAL MOTION OVERRIDES — compositor-first (transform + opacity only). */
+body[data-motion] .card,
+body[data-motion] .quick-action,
+body[data-motion] button,
+body[data-motion] .button,
+body[data-motion] .topbar nav a,
+body[data-motion] input,
+body[data-motion] select,
+body[data-motion] textarea {
+  transition-property: transform, opacity !important;
+  transition-duration: .22s !important;
+  transition-timing-function: cubic-bezier(.22, 1, .36, 1) !important;
+}
+body[data-motion="refined"] .card:hover,
+body[data-motion="refined"] .quick-action:hover,
+body[data-motion="refined"] button:not(:disabled):hover,
+body[data-motion="refined"] .button:hover {
+  transform: translate3d(0,-2px,0);
+}
+body[data-motion="bold"] .card:hover,
+body[data-motion="bold"] .quick-action:hover {
+  transform: translate3d(0,-7px,0) scale(1.015);
+}
+body[data-motion="bold"] button:not(:disabled):hover,
+body[data-motion="bold"] .button:hover {
+  transform: translate3d(0,-3px,0) scale(1.025);
+}
+/* Remove paint-heavy decorative loops from the legacy stylesheet. */
+body[data-motion] .login-badge {
+  animation: faBadgeCompositor .5s cubic-bezier(.16,1,.3,1) both !important;
+  background-position: 0 0 !important;
+}
+@keyframes faBadgeCompositor {
+  from { opacity: 0; transform: translate3d(0,6px,0) scale(.92); }
+  to { opacity: 1; transform: translate3d(0,0,0) scale(1); }
+}
+body[data-motion] .face-frame,
+body[data-motion] .qr-frame {
+  animation: faFrameBreath 2.8s cubic-bezier(.4,0,.2,1) infinite !important;
+  border-color: #35d6e8 !important;
+  box-shadow: 0 0 0 9999px rgba(0,0,0,.16), 0 0 16px rgba(53,214,232,.24) !important;
+}
+@keyframes faFrameBreath {
+  0%,100% { transform: scale(1); opacity: .92; }
+  50% { transform: scale(1.025); opacity: 1; }
+}
+body[data-motion] .qr-frame::after {
+  top: 6% !important;
+  animation: faScanLine 2.4s cubic-bezier(.4,0,.2,1) infinite !important;
+}
+@keyframes faScanLine {
+  0%,100% { transform: translate3d(0,0,0); opacity: .65; }
+  50% { transform: translate3d(0,185px,0); opacity: 1; }
+}
+body[data-motion] .camera-glow,
+body[data-motion] .login-card::before,
+body[data-motion] .login-card::after {
+  display: none !important;
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-motion] *,
+  body[data-motion] *::before,
+  body[data-motion] *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  body[data-motion] .card:hover,
+  body[data-motion] .quick-action:hover,
+  body[data-motion] button:hover,
+  body[data-motion] .button:hover {
+    transform: none !important;
+  }
+}
