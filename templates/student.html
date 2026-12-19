@@ -1089,9 +1089,16 @@ async function scanFaceForQr() {
             return;
         }
         const canvas = document.createElement("canvas");
-        canvas.width = qrVideo.videoWidth;
-        canvas.height = qrVideo.videoHeight;
-        canvas.getContext("2d").drawImage(qrVideo, 0, 0);
+        const scale = Math.min(
+            1,
+            1280 / qrVideo.videoWidth,
+            720 / qrVideo.videoHeight
+        );
+        canvas.width = Math.round(qrVideo.videoWidth * scale);
+        canvas.height = Math.round(qrVideo.videoHeight * scale);
+        canvas.getContext("2d").drawImage(
+            qrVideo, 0, 0, canvas.width, canvas.height
+        );
         const response = await fetch("/api/face/recognize", {
             method: "POST", credentials: "same-origin",
             headers: {"Content-Type": "application/json"},
