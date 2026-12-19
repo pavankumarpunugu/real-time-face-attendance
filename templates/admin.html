@@ -932,6 +932,13 @@
         Manage registered students.
     </p>
 
+    <div class="grid2" style="align-items:end;gap:12px;margin:18px 0;">
+        <div>
+            <label for="studentDirectorySearch">Find a student</label>
+            <input id="studentDirectorySearch" type="search" placeholder="Search name, roll number, department or email..." autocomplete="off">
+        </div>
+        <div class="muted" id="studentDirectoryCount" aria-live="polite">Showing all students</div>
+    </div>
 
     <div class="table-wrap">
 
@@ -970,7 +977,7 @@
 
                 {% for s in students %}
 
-                <tr>
+                <tr class="student-directory-row" data-search="{{ (s.roll_no ~ ' ' ~ s.name ~ ' ' ~ (s.department or '') ~ ' ' ~ (s.email or ''))|lower }}">
 
                     <td>
 
@@ -1075,6 +1082,25 @@
 
 <script>
 const ADMIN_CSRF_TOKEN = {{ csrf_token()|tojson }};
+
+(function initStudentDirectorySearch() {
+    const input = document.getElementById("studentDirectorySearch");
+    const count = document.getElementById("studentDirectoryCount");
+    if (!input || !count) return;
+    const rows = Array.from(document.querySelectorAll(".student-directory-row"));
+    function filterStudents() {
+        const query = input.value.trim().toLowerCase();
+        let visible = 0;
+        rows.forEach(row => {
+            const match = !query || (row.dataset.search || "").includes(query);
+            row.hidden = !match;
+            if (match) visible += 1;
+        });
+        count.textContent = "Showing " + visible + " of " + rows.length + " students";
+    }
+    input.addEventListener("input", filterStudents);
+    filterStudents();
+})();
 
 async function resetStudentPassword(studentId, studentName) {
     if (!confirm("Reset the login password for " + studentName + "? The current password will stop working immediately.")) return;
