@@ -27,7 +27,7 @@ _cached_students_by_id = {}
 
 def invalidate_recognizer_cache():
     """Force the next recognition request to rebuild after enrollment changes."""
-    global _cached_recognizer, _cached_students_by_id
+    global _cached_model_fingerprint, _cached_recognizer, _cached_students_by_id
     with _model_lock:
         _cached_model_fingerprint = None
         _cached_recognizer = None
