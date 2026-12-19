@@ -2796,3 +2796,112 @@ tr:hover td { background: rgba(79,140,255,.055); }
   .login-card { margin: 28px auto; padding: 26px 22px; }
   .container { margin-top: 22px; }
 }
+
+
+/* =========================================================
+   THEME HOTFIX: all surfaces now derive from theme tokens.
+   This block intentionally comes after every legacy style.
+========================================================= */
+html { color-scheme: light; }
+body[data-theme="light"] {
+  color-scheme: light;
+  --fa-page: #f3f6fc;
+  --fa-panel: #ffffff;
+  --fa-panel-alt: #f7f9fd;
+  --fa-ink: #17243a;
+  --fa-muted-text: #64748b;
+  --fa-line: #dce5f1;
+  --fa-shadow-theme: 0 14px 36px rgba(24,48,83,.09);
+  color: var(--fa-ink);
+  background: radial-gradient(ellipse at 12% 0%, rgba(66,123,232,.12), transparent 36%),
+              radial-gradient(ellipse at 90% 12%, rgba(37,190,210,.08), transparent 30%),
+              var(--fa-page);
+}
+body[data-theme="dark"] {
+  color-scheme: dark;
+  --fa-page: #080f1f;
+  --fa-panel: #101b30;
+  --fa-panel-alt: #14233d;
+  --fa-ink: #edf4ff;
+  --fa-muted-text: #9aacc8;
+  --fa-line: rgba(148,181,235,.16);
+  --fa-shadow-theme: 0 18px 48px rgba(0,0,0,.24);
+  color: var(--fa-ink);
+  background: radial-gradient(ellipse at 12% 0%, rgba(48,104,210,.20), transparent 38%),
+              radial-gradient(ellipse at 92% 18%, rgba(28,183,206,.10), transparent 34%),
+              var(--fa-page);
+}
+body[data-theme] .topbar {
+  color: var(--fa-ink);
+  background: var(--fa-panel);
+  border-color: var(--fa-line);
+}
+body[data-theme] .brand, body[data-theme] h1, body[data-theme] h2,
+body[data-theme] h3, body[data-theme] label, body[data-theme] td,
+body[data-theme] .card strong, body[data-theme] .login-card h1 {
+  color: var(--fa-ink);
+  -webkit-text-fill-color: currentColor;
+  background: none;
+}
+body[data-theme] .muted, body[data-theme] .card span, body[data-theme] .card small,
+body[data-theme] .dashboard-date, body[data-theme] .app-footer {
+  color: var(--fa-muted-text);
+}
+body[data-theme] .panel, body[data-theme] .card, body[data-theme] .login-card,
+body[data-theme] .admin-tabs, body[data-theme] .table-wrap,
+body[data-theme] .topbar nav {
+  color: var(--fa-ink);
+  background: var(--fa-panel);
+  border-color: var(--fa-line);
+  box-shadow: var(--fa-shadow-theme);
+}
+body[data-theme] input, body[data-theme] select, body[data-theme] textarea {
+  color: var(--fa-ink);
+  background: var(--fa-panel-alt);
+  border-color: var(--fa-line);
+  color-scheme: inherit;
+}
+body[data-theme] input::placeholder, body[data-theme] textarea::placeholder { color: var(--fa-muted-text); }
+body[data-theme] .result-box, body[data-theme] .status, body[data-theme] .samples,
+body[data-theme] .hint, body[data-theme] .empty-state, body[data-theme] th {
+  color: var(--fa-ink);
+  background: var(--fa-panel-alt);
+  border-color: var(--fa-line);
+}
+body[data-theme] .admin-tab-btn { color: var(--fa-muted-text); }
+body[data-theme] .admin-tab-btn.active {
+  color: #fff;
+  background: linear-gradient(110deg, #397cf4, #2abed2);
+}
+body[data-theme] .topbar nav a, body[data-theme] .nav-link-button { color: var(--fa-muted-text); }
+body[data-theme] .topbar nav a:hover, body[data-theme] .topbar nav a.is-current {
+  color: var(--fa-ink);
+  background: var(--fa-panel-alt);
+}
+body[data-theme] .theme-toggle, body[data-theme] .mobile-nav-toggle {
+  color: var(--fa-ink);
+  background: var(--fa-panel-alt);
+  border-color: var(--fa-line);
+}
+body[data-theme] .student-hero {
+  background: linear-gradient(120deg,#102c50,#174c83 60%,#087f9b);
+}
+body[data-theme="light"] .student-hero {
+  background: linear-gradient(120deg,#e8f1ff,#dcecff 60%,#d9f6f5);
+}
+body[data-theme="light"] .student-hero h1 { color: #17243a; }
+body[data-theme="light"] .student-hero .muted { color: #48617e; }
+body[data-theme="light"] .student-hero .eyebrow { color: #2468bd; }
+body[data-theme="light"] .camera { background: #e8eef7; }
+body[data-theme="light"] .camera, body[data-theme="light"] .camera-wrapper {
+  border-color: #dce5f1;
+}
+body[data-theme="dark"] .camera { background: #07101e; }
+body[data-theme="light"] .qr-step-icon { background: #e6edf7; color: #52647d; }
+body[data-theme="dark"] .qr-step-icon { background: #203454; color: #b9cbe5; }
+body[data-theme] .error { color: #ffb4ad; background: rgba(190,55,55,.12); border-color: rgba(220,90,90,.3); }
+body[data-theme="light"] .error { color: #a12626; background: #fff0ef; }
+body[data-theme] .app-footer span:first-child { color: #55b9ef; }
+body[data-theme="light"] .app-footer span:first-child { color: #2563a8; }
+body[data-theme] .login-badge { color: #fff; }
+body[data-theme] .login-card::before, body[data-theme] .login-card::after { display:none; }
