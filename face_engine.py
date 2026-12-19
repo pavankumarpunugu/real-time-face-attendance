@@ -25,6 +25,20 @@ _cached_recognizer = None
 _cached_students_by_id = {}
 
 
+def invalidate_recognizer_cache():
+    """Force the next recognition request to rebuild after enrollment changes."""
+    global _cached_model_fingerprint, _cached_recognizer, _cached_students_by_id
+    with _model_lock:
+        _cached_model_fingerprint = None
+        _cached_recognizer = None
+        _cached_students_by_id = {}
+
+
+def recognizer_is_ready():
+    with _model_lock:
+        return _cached_recognizer is not None
+
+
 def _get_detector():
     global _detector
     if _detector is None:
@@ -41,28 +55,14 @@ def _get_trained_recognizer(students):
     global _cached_model_fingerprint
     global _cached_recognizer
     global _cached_students_by_id
+    if students is None:
+        raise ValueError("The face model needs to be initialized. Retry shortly.")
 
-    # Hash the stored enrollment payloads without parsing/rebuilding LBPH
-    # samples on every camera frame.
-    digest = hashlib.sha256()
-    for student in students:
-        # Include identity fields because the cached result map also carries
-        # the display name and roll number returned to administrators.
-        for value in (
-            student["id"],
-            student.get("name", ""),
-            student.get("roll_no", ""),
-            student["face_embeddings"],
-        ):
-            digest.update(str(value).encode("utf-8"))
-            digest.update(b"\\0")
-    fingerprint = digest.hexdigest()
-
+    # Enrollment/deletion routes explicitly invalidate this process-local
+    # cache. Avoid hashing every student's large JSON face payload on every
+    # attendance frame; that work was a hidden per-request CPU bottleneck.
     with _model_lock:
-        if (
-            _cached_recognizer is not None
-            and fingerprint == _cached_model_fingerprint
-        ):
+        if _cached_recognizer is not None:
             return _cached_recognizer, _cached_students_by_id
 
         training_faces, labels = [], []
@@ -82,8 +82,7 @@ def _get_trained_recognizer(students):
                 continue
 
         if not training_faces:
-            _cached_model_fingerprint = fingerprint
-            _cached_recognizer = None
+                _cached_recognizer = None
             _cached_students_by_id = {}
             raise ValueError(
                 "No students are enrolled with the new Python face-recognition system. "
@@ -99,7 +98,6 @@ def _get_trained_recognizer(students):
         recognizer = cv2.face.LBPHFaceRecognizer_create()
         recognizer.train(training_faces, np.asarray(labels, dtype=np.int32))
 
-        _cached_model_fingerprint = fingerprint
         _cached_recognizer = recognizer
         _cached_students_by_id = student_by_id
         return recognizer, student_by_id
@@ -206,7 +204,7 @@ def prepare_face_samples(image_data_urls, minimum=3):
     return {"algorithm": "opencv-lbph-v1", "samples": samples}
 
 
-def recognize_face(image_data_url, students, threshold=75.0):
+def recognize_face(image_data_url, students=None, threshold=75.0):
     """Return the best matching student or None, plus the LBPH distance."""
     recognizer, student_by_id = _get_trained_recognizer(students)
     probe = extract_face(decode_image(image_data_url))
