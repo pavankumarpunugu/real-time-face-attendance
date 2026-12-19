@@ -28,10 +28,42 @@ from werkzeug.security import (
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 
-from face_engine import prepare_face_samples, recognize_face
+# Numerical libraries can otherwise create large native thread pools on small
+# instances. Explicit deployment settings still take precedence.
+for _thread_env in (
+    "OMP_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+    "TF_NUM_INTRAOP_THREADS",
+    "TF_NUM_INTEROP_THREADS",
+):
+    os.environ.setdefault(_thread_env, "1")
+
+from face_engine import (
+    prepare_face_samples,
+    recognize_face,
+    invalidate_recognizer_cache,
+    recognizer_is_ready,
+)
 
 
 app = Flask(__name__)
+
+# Reject oversized request bodies before Flask parses JSON or image payloads.
+# 2 MiB comfortably covers the current three-frame JPEG enrollment flow.
+app.config["MAX_CONTENT_LENGTH"] = int(
+    os.environ.get("MAX_CONTENT_LENGTH", str(2 * 1024 * 1024))
+)
+
+
+@app.errorhandler(413)
+def request_too_large(_error):
+    """Keep API clients on a predictable JSON error contract."""
+    if request.path.startswith("/api/"):
+        return jsonify(ok=False, error="Request is too large. Reduce the camera image size and retry."), 413
+    return "Request too large.", 413
+
 
 app.secret_key = os.environ.get(
     "SECRET_KEY",
@@ -77,7 +109,8 @@ CREATE TABLE IF NOT EXISTS users (
     username VARCHAR(100) UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'student',
-    student_id INTEGER
+    student_id INTEGER,
+    must_change_password BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE IF NOT EXISTS students (
@@ -145,7 +178,8 @@ CREATE TABLE IF NOT EXISTS users (
     username TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'student',
-    student_id INTEGER
+    student_id INTEGER,
+    must_change_password INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS students (
@@ -231,6 +265,10 @@ def init_db():
 
         if is_sqlite():
 
+            user_columns = conn.execute(text("PRAGMA table_info(users)")).fetchall()
+            if "must_change_password" not in {row[1] for row in user_columns}:
+                conn.execute(text("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0"))
+
             columns = conn.execute(
                 text("PRAGMA table_info(classes)")
             ).fetchall()
@@ -251,6 +289,9 @@ def init_db():
 
         else:
 
+            conn.execute(text(
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE"
+            ))
             conn.execute(
                 text(
                     "ALTER TABLE classes ADD COLUMN IF NOT EXISTS "
@@ -533,11 +574,11 @@ def login_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
 
-        if not current_user():
-
-            return redirect(
-                url_for("login")
-            )
+        user = current_user()
+        if not user:
+            return redirect(url_for("login"))
+        if user.get("must_change_password") and request.endpoint != "change_password":
+            return redirect(url_for("change_password"))
 
         return fn(*args, **kwargs)
 
@@ -579,6 +620,9 @@ def home():
         return redirect(
             url_for("login")
         )
+
+    if u.get("must_change_password"):
+        return redirect(url_for("change_password"))
 
     if u["role"] == "admin":
 
@@ -634,9 +678,9 @@ def login():
 
             session["user_id"] = u["id"]
 
-            return redirect(
-                url_for("home")
-            )
+            if u.get("must_change_password"):
+                return redirect(url_for("change_password"))
+            return redirect(url_for("home"))
 
         error = (
             "Invalid username or password."
@@ -646,6 +690,29 @@ def login():
         "login.html",
         error=error
     )
+
+
+@app.route("/change-password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    user = current_user()
+    error = None
+    if request.method == "POST":
+        submitted = request.form.get("csrf_token", "")
+        token = session.get("csrf_token", "")
+        if not submitted or not token or not secrets.compare_digest(submitted, token):
+            return "Invalid or missing CSRF token.", 400
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm_password", "")
+        if len(password) < 12:
+            error = "Use at least 12 characters."
+        elif password != confirm:
+            error = "The passwords do not match."
+        else:
+            q("UPDATE users SET password_hash=:p, must_change_password=FALSE WHERE id=:id",
+              {"p": generate_password_hash(password), "id": user["id"]})
+            return redirect(url_for("home"))
+    return render_template("change_password.html", error=error)
 
 
 @app.route("/logout", methods=["POST"])
@@ -1927,6 +1994,11 @@ def create_student():
     ).strip()
 
     face_frames = data.get("face_frames")
+    if not isinstance(face_frames, list) or not 3 <= len(face_frames) <= 8:
+        return jsonify(
+            ok=False,
+            error="Submit between 3 and 8 face samples."
+        ), 400
 
     if not roll_no or not name:
         return jsonify(ok=False, error="Roll number and name are required."), 400
@@ -1995,6 +2067,7 @@ def create_student():
             error="Student registration failed. No records were saved."
         ), 500
 
+    invalidate_recognizer_cache()
     return jsonify(
         ok=True,
         student_id=sid,
@@ -2090,6 +2163,29 @@ def edit_student(student_id):
             error="Student update failed. No changes were saved."
         ), 500
 
+@app.route("/api/students/<int:student_id>/reset-password", methods=["POST"])
+@admin_required
+def reset_student_password(student_id):
+    submitted = request.headers.get("X-CSRF-Token", "")
+    token = session.get("csrf_token", "")
+    if not submitted or not token or not secrets.compare_digest(submitted, token):
+        return jsonify(ok=False, error="Invalid security token. Refresh and retry."), 403
+    temporary_password = secrets.token_urlsafe(15)
+    try:
+        with engine.begin() as conn:
+            result = conn.execute(
+                text("UPDATE users SET password_hash=:p, must_change_password=TRUE WHERE student_id=:sid AND role='student'"),
+                {"p": generate_password_hash(temporary_password), "sid": student_id}
+            )
+            if result.rowcount != 1:
+                return jsonify(ok=False, error="Student login account not found."), 404
+        return jsonify(ok=True, temporary_password=temporary_password,
+                       message="Password reset. Student must choose a new password at next login.")
+    except Exception:
+        app.logger.exception("Student password reset failed")
+        return jsonify(ok=False, error="Password reset failed. Please try again."), 500
+
+
 # =========================================================
 # DELETE STUDENT
 # =========================================================
@@ -2138,6 +2234,7 @@ def delete_student(student_id):
                 {"sid": student_id},
             )
 
+        invalidate_recognizer_cache()
         return jsonify(
             ok=True,
             message=f"Student {student['name']} deleted successfully."
@@ -2214,16 +2311,23 @@ def recognition_data():
 
 
 # =========================================================
-# SERVER-SIDE FACE RECOGNITION (MTCNN + OPENCV LBPH)
+# SERVER-SIDE FACE RECOGNITION (OPENCV HAAR + LBPH)
 # =========================================================
 
 @app.route("/api/face/recognize", methods=["POST"])
 @login_required
 def recognize_face_api():
-    data = request.get_json(force=True) or {}
-    rows = q("SELECT id, roll_no, name, face_embeddings FROM students", fetch=True)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("frame"), str):
+        return jsonify(ok=False, error="A valid camera frame is required."), 400
+
     try:
-        student, distance = recognize_face(data.get("frame"), rows)
+        # Load all enrollment payloads only when the process-local LBPH model
+        # needs a first build or was invalidated by student enrollment/deletion.
+        rows = None
+        if not recognizer_is_ready():
+            rows = q("SELECT id, roll_no, name, face_embeddings FROM students", fetch=True)
+        student, distance = recognize_face(data["frame"], rows)
     except ValueError as exc:
         return jsonify(ok=False, error=str(exc)), 400
     except Exception:
@@ -3232,7 +3336,7 @@ def ai_insights():
                 "(last 7 days vs historical average)"
             ),
             "face_model": (
-                "MTCNN face detection with OpenCV LBPH recognition"
+                "OpenCV Haar face detection with OpenCV LBPH recognition"
             )
         }
     )

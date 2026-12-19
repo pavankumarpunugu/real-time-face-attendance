@@ -504,6 +504,7 @@ const MODEL_URL =
     "https://justadudewhohacks.github.io/face-api.js/models";
 
 const MATCH_THRESHOLD = 0.55;
+let lastQrScanAt = 0;
 
 
 /* =========================================================
@@ -944,43 +945,36 @@ function stopAll() {
 ========================================================= */
 
 function scanQrFrame() {
+    if (phase !== "qr") return;
 
-    if (phase !== "qr") {
-        return;
-    }
-
+    // QR decoding is CPU-heavy; 8 scans/sec is responsive without decoding
+    // every display frame. Decode a smaller image instead of full camera size.
+    const now = performance.now();
     if (
-        qrVideo.readyState === qrVideo.HAVE_ENOUGH_DATA &&
-        qrVideo.videoWidth > 0
+        qrVideo.readyState >= qrVideo.HAVE_ENOUGH_DATA &&
+        qrVideo.videoWidth > 0 &&
+        now - lastQrScanAt >= 125
     ) {
-
-        qrCanvas.width = qrVideo.videoWidth;
-        qrCanvas.height = qrVideo.videoHeight;
-
-        qrCanvasCtx.drawImage(
-            qrVideo, 0, 0, qrCanvas.width, qrCanvas.height
-        );
-
-        const imageData = qrCanvasCtx.getImageData(
-            0, 0, qrCanvas.width, qrCanvas.height
-        );
-
-        const code = window.jsQR(
-            imageData.data, imageData.width, imageData.height
-        );
-
-        if (code && code.data) {
-
-            handleQrDetected(code.data);
-
-            return;
-
+        lastQrScanAt = now;
+        const scale = Math.min(1, 480 / qrVideo.videoWidth, 360 / qrVideo.videoHeight);
+        const width = Math.max(1, Math.round(qrVideo.videoWidth * scale));
+        const height = Math.max(1, Math.round(qrVideo.videoHeight * scale));
+        if (qrCanvas.width !== width || qrCanvas.height !== height) {
+            qrCanvas.width = width;
+            qrCanvas.height = height;
         }
-
+        qrCanvasCtx.drawImage(qrVideo, 0, 0, width, height);
+        const imageData = qrCanvasCtx.getImageData(0, 0, width, height);
+        const code = window.jsQR(
+            imageData.data, imageData.width, imageData.height,
+            { inversionAttempts: "dontInvert" }
+        );
+        if (code && code.data) {
+            handleQrDetected(code.data);
+            return;
+        }
     }
-
     qrFrameHandle = requestAnimationFrame(scanQrFrame);
-
 }
 
 
@@ -1056,7 +1050,7 @@ async function handleQrDetected(token) {
 
 /* =========================================================
    SERVER-SIDE FACE VERIFICATION
-   MTCNN detects the face and OpenCV LBPH matches it in Flask.
+   OpenCV locates the face and LBPH matches it in Flask.
 ========================================================= */
 
 async function loadFaceModels() {
@@ -1089,13 +1083,20 @@ async function scanFaceForQr() {
             return;
         }
         const canvas = document.createElement("canvas");
-        canvas.width = qrVideo.videoWidth;
-        canvas.height = qrVideo.videoHeight;
-        canvas.getContext("2d").drawImage(qrVideo, 0, 0);
+        const scale = Math.min(
+            1,
+            480 / qrVideo.videoWidth,
+            360 / qrVideo.videoHeight
+        );
+        canvas.width = Math.round(qrVideo.videoWidth * scale);
+        canvas.height = Math.round(qrVideo.videoHeight * scale);
+        canvas.getContext("2d").drawImage(
+            qrVideo, 0, 0, canvas.width, canvas.height
+        );
         const response = await fetch("/api/face/recognize", {
             method: "POST", credentials: "same-origin",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({frame: canvas.toDataURL("image/jpeg", 0.82)})
+            body: JSON.stringify({frame: canvas.toDataURL("image/jpeg", 0.68)})
         });
         const match = await response.json();
         if (!response.ok) throw new Error(match.error || "Face verification failed.");
@@ -1112,12 +1113,12 @@ async function scanFaceForQr() {
         const message = match.matched
             ? "This face belongs to another registered student. Please try again."
             : "Face not recognized. Look directly at the camera and try again.";
-        if (!registerFailedAttempt(message)) setTimeout(scanFaceForQr, 900);
+        if (!registerFailedAttempt(message)) setTimeout(scanFaceForQr, 500);
     } catch (error) {
         console.error("Server-side face verification error:", error);
         faceRecognitionRunning = false;
         if (phase === "face" && !registerFailedAttempt(error.message || "Recognition error. Retrying...")) {
-            setTimeout(scanFaceForQr, 1200);
+            setTimeout(scanFaceForQr, 700);
         }
     }
 }
