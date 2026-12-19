@@ -42,7 +42,7 @@ class FaceEngineImageInputTests(unittest.TestCase):
 
         fake_cv2.imdecode = imdecode
         fake_cv2.face = types.SimpleNamespace(
-            LBPHFaceRecognizer_create=lambda: cls.new_recognizer()
+            LBPHFaceRecognizer_create=lambda: new_recognizer()
         )
         cls.recognizers = []
 
