@@ -657,6 +657,9 @@ class SecurityRegressionTests(unittest.TestCase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 413)
+        payload = response.get_json()
+        self.assertFalse(payload["ok"])
+        self.assertIn("too large", payload["error"].lower())
 
     def test_student_registration_rejects_more_than_eight_face_samples(self):
         self.login_as_admin()
