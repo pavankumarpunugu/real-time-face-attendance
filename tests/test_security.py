@@ -257,6 +257,45 @@ class SecurityRegressionTests(unittest.TestCase):
         self.assertEqual(student["email"], "student@example.test")
         self.assertEqual(student["department"], "Testing")
 
+    def test_attendance_window_opens_at_scheduled_start(self):
+        class_info = {
+            "class_date": "2026-12-19",
+            "start_time": "10:00",
+        }
+        now = attendance_app.datetime(2026, 12, 19, 10, 0)
+        self.assertIsNone(
+            attendance_app.attendance_window_error(class_info, now)
+        )
+
+    def test_attendance_window_remains_open_before_ten_minute_deadline(self):
+        class_info = {
+            "class_date": "2026-12-19",
+            "start_time": "10:00",
+        }
+        now = attendance_app.datetime(2026, 12, 19, 10, 9, 59)
+        self.assertIsNone(
+            attendance_app.attendance_window_error(class_info, now)
+        )
+
+    def test_attendance_window_closes_exactly_after_ten_minutes(self):
+        class_info = {
+            "class_date": "2026-12-19",
+            "start_time": "10:00",
+        }
+        now = attendance_app.datetime(2026, 12, 19, 10, 10)
+        error = attendance_app.attendance_window_error(class_info, now)
+        self.assertIn("10-minute attendance window closed", error)
+        self.assertIn("10:10 AM", error)
+
+    def test_attendance_window_rejects_before_class_start(self):
+        class_info = {
+            "class_date": "2026-12-19",
+            "start_time": "10:00",
+        }
+        now = attendance_app.datetime(2026, 12, 19, 9, 59, 59)
+        error = attendance_app.attendance_window_error(class_info, now)
+        self.assertIn("Attendance opens at 10:00 AM", error)
+
     def test_mark_attendance_rejects_malformed_json(self):
         self.login_as_admin()
         response = self.client.post(
