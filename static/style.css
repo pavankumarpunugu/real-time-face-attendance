@@ -2905,3 +2905,97 @@ body[data-theme] .app-footer span:first-child { color: #55b9ef; }
 body[data-theme="light"] .app-footer span:first-child { color: #2563a8; }
 body[data-theme] .login-badge { color: #fff; }
 body[data-theme] .login-card::before, body[data-theme] .login-card::after { display:none; }
+
+
+/* =========================================================
+   FACEATTEND MOTION SYSTEM
+   Switch body[data-motion] between "refined" and "bold".
+   All entrance/hover motion uses transform and opacity only.
+========================================================= */
+:root {
+  --fa-motion-refined: cubic-bezier(.22, 1, .36, 1);
+  --fa-motion-bold: cubic-bezier(.16, 1, .3, 1);
+}
+body[data-motion="refined"] .container {
+  animation: faRefinedEnter .42s var(--fa-motion-refined) both;
+}
+body[data-motion="refined"] .panel,
+body[data-motion="refined"] .card,
+body[data-motion="refined"] .login-card {
+  animation: faRefinedEnter .48s var(--fa-motion-refined) both;
+}
+body[data-motion="refined"] .card,
+body[data-motion="refined"] .quick-action,
+body[data-motion="refined"] .primary,
+body[data-motion="refined"] .secondary,
+body[data-motion="refined"] .topbar nav a {
+  transition: transform .22s var(--fa-motion-refined), opacity .22s var(--fa-motion-refined),
+              box-shadow .22s var(--fa-motion-refined), border-color .22s var(--fa-motion-refined);
+}
+body[data-motion="refined"] .card:hover,
+body[data-motion="refined"] .quick-action:hover,
+body[data-motion="refined"] .primary:hover,
+body[data-motion="refined"] .secondary:hover {
+  transform: translate3d(0,-3px,0);
+}
+body[data-motion="bold"] .container {
+  animation: faBoldEnter .62s var(--fa-motion-bold) both;
+}
+body[data-motion="bold"] .panel,
+body[data-motion="bold"] .card,
+body[data-motion="bold"] .login-card {
+  animation: faBoldEnter .7s var(--fa-motion-bold) both;
+}
+body[data-motion="bold"] .cards .card:nth-child(2) { animation-delay: 65ms; }
+body[data-motion="bold"] .cards .card:nth-child(3) { animation-delay: 125ms; }
+body[data-motion="bold"] .cards .card:nth-child(4) { animation-delay: 185ms; }
+body[data-motion="bold"] .card,
+body[data-motion="bold"] .quick-action,
+body[data-motion="bold"] .primary,
+body[data-motion="bold"] .secondary,
+body[data-motion="bold"] .topbar nav a {
+  transition: transform .28s var(--fa-motion-bold), opacity .28s var(--fa-motion-bold),
+              box-shadow .28s var(--fa-motion-bold), border-color .28s var(--fa-motion-bold);
+}
+body[data-motion="bold"] .card:hover,
+body[data-motion="bold"] .quick-action:hover {
+  transform: translate3d(0,-7px,0) scale(1.015);
+}
+body[data-motion="bold"] .primary:hover,
+body[data-motion="bold"] .secondary:hover {
+  transform: translate3d(0,-3px,0) scale(1.025);
+}
+@keyframes faRefinedEnter {
+  from { opacity: 0; transform: translate3d(0,10px,0); }
+  to { opacity: 1; transform: translate3d(0,0,0); }
+}
+@keyframes faBoldEnter {
+  from { opacity: 0; transform: translate3d(0,22px,0) scale(.975); }
+  to { opacity: 1; transform: translate3d(0,0,0) scale(1); }
+}
+body[data-motion] .login-card::before,
+body[data-motion] .login-card::after,
+body[data-motion] .camera-glow {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-motion] .container,
+  body[data-motion] .panel,
+  body[data-motion] .card,
+  body[data-motion] .login-card {
+    animation: none !important;
+  }
+  body[data-motion] .card,
+  body[data-motion] .quick-action,
+  body[data-motion] .primary,
+  body[data-motion] .secondary,
+  body[data-motion] .topbar nav a {
+    transition: none !important;
+  }
+  body[data-motion] .card:hover,
+  body[data-motion] .quick-action:hover,
+  body[data-motion] .primary:hover,
+  body[data-motion] .secondary:hover {
+    transform: none !important;
+  }
+}
