@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - fix/security-data-integrity-2026-12
+      - hardening/performance-reliability-2026-12
 
 permissions:
   contents: read
