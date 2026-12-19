@@ -42,10 +42,16 @@ def _get_trained_recognizer(students):
     # samples on every camera frame.
     digest = hashlib.sha256()
     for student in students:
-        digest.update(str(student["id"]).encode("utf-8"))
-        digest.update(b"\\0")
-        digest.update(str(student["face_embeddings"]).encode("utf-8"))
-        digest.update(b"\\0")
+        # Include identity fields because the cached result map also carries
+        # the display name and roll number returned to administrators.
+        for value in (
+            student["id"],
+            student.get("name", ""),
+            student.get("roll_no", ""),
+            student["face_embeddings"],
+        ):
+            digest.update(str(value).encode("utf-8"))
+            digest.update(b"\\0")
     fingerprint = digest.hexdigest()
 
     with _model_lock:
