@@ -5,20 +5,94 @@ not a face-recognition/identity model.
 """
 import base64
 import binascii
+import hashlib
 import json
+import threading
 
 import cv2
 import numpy as np
 from mtcnn import MTCNN
 
+# Process-local caches: each Gunicorn worker maintains one detector and one
+# trained LBPH model. A content fingerprint invalidates the model whenever
+# enrolled face data changes in the database.
 _detector = None
+_detector_lock = threading.Lock()
+_model_lock = threading.RLock()
+_cached_model_fingerprint = None
+_cached_recognizer = None
+_cached_students_by_id = {}
 
 
 def _get_detector():
     global _detector
     if _detector is None:
-        _detector = MTCNN()
+        with _detector_lock:
+            if _detector is None:
+                _detector = MTCNN()
     return _detector
+
+
+def _get_trained_recognizer(students):
+    global _cached_model_fingerprint
+    global _cached_recognizer
+    global _cached_students_by_id
+
+    # Hash the stored enrollment payloads without parsing/rebuilding LBPH
+    # samples on every camera frame.
+    digest = hashlib.sha256()
+    for student in students:
+        digest.update(str(student["id"]).encode("utf-8"))
+        digest.update(b"\\0")
+        digest.update(str(student["face_embeddings"]).encode("utf-8"))
+        digest.update(b"\\0")
+    fingerprint = digest.hexdigest()
+
+    with _model_lock:
+        if (
+            _cached_recognizer is not None
+            and fingerprint == _cached_model_fingerprint
+        ):
+            return _cached_recognizer, _cached_students_by_id
+
+        training_faces, labels = [], []
+        student_by_id = {}
+        for student in students:
+            try:
+                stored = json.loads(student["face_embeddings"])
+                if stored.get("algorithm") != "opencv-lbph-v1":
+                    continue
+                for sample in stored.get("samples", []):
+                    array = np.asarray(sample, dtype=np.uint8)
+                    if array.shape == (100, 100):
+                        training_faces.append(array)
+                        labels.append(int(student["id"]))
+                        student_by_id[int(student["id"])] = student
+            except (ValueError, TypeError, AttributeError):
+                continue
+
+        if not training_faces:
+            _cached_model_fingerprint = fingerprint
+            _cached_recognizer = None
+            _cached_students_by_id = {}
+            raise ValueError(
+                "No students are enrolled with the new Python face-recognition system. "
+                "Re-register their face samples."
+            )
+
+        if not hasattr(cv2, "face") or not hasattr(cv2.face, "LBPHFaceRecognizer_create"):
+            raise RuntimeError(
+                "OpenCV contrib face-recognition module is unavailable. "
+                "Check the opencv-contrib-python-headless installation."
+            )
+
+        recognizer = cv2.face.LBPHFaceRecognizer_create()
+        recognizer.train(training_faces, np.asarray(labels, dtype=np.int32))
+
+        _cached_model_fingerprint = fingerprint
+        _cached_recognizer = recognizer
+        _cached_students_by_id = student_by_id
+        return recognizer, student_by_id
 
 
 def decode_image(data_url):
@@ -76,29 +150,11 @@ def prepare_face_samples(image_data_urls, minimum=3):
 
 def recognize_face(image_data_url, students, threshold=75.0):
     """Return the best matching student or None, plus the LBPH distance."""
-    training_faces, labels = [], []
-    student_by_id = {}
-    for student in students:
-        try:
-            stored = json.loads(student["face_embeddings"])
-            if stored.get("algorithm") != "opencv-lbph-v1":
-                continue
-            for sample in stored.get("samples", []):
-                array = np.asarray(sample, dtype=np.uint8)
-                if array.shape == (100, 100):
-                    training_faces.append(array)
-                    labels.append(int(student["id"]))
-                    student_by_id[int(student["id"])] = student
-        except (ValueError, TypeError, AttributeError):
-            continue
-    if not training_faces:
-        raise ValueError("No students are enrolled with the new Python face-recognition system. Re-register their face samples.")
-    if not hasattr(cv2, "face") or not hasattr(cv2.face, "LBPHFaceRecognizer_create"):
-        raise RuntimeError("OpenCV contrib face-recognition module is unavailable. Check the opencv-contrib-python-headless installation.")
-    recognizer = cv2.face.LBPHFaceRecognizer_create()
-    recognizer.train(training_faces, np.asarray(labels, dtype=np.int32))
+    recognizer, student_by_id = _get_trained_recognizer(students)
     probe = extract_face(decode_image(image_data_url))
-    label, distance = recognizer.predict(probe)
+    # Serialize predict calls for safe use if a worker handles concurrent requests.
+    with _model_lock:
+        label, distance = recognizer.predict(probe)
     if label not in student_by_id or float(distance) > threshold:
         return None, float(distance)
     return student_by_id[label], float(distance)
