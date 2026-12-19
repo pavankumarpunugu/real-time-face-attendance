@@ -620,5 +620,59 @@ class SecurityRegressionTests(unittest.TestCase):
         self.assertIsNone(student)
 
 
+    def test_face_recognition_rejects_malformed_json(self):
+        self.login_as_student()
+        response = self.client.post(
+            "/api/face/recognize",
+            data="{not-json",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.get_json()["error"],
+            "A valid camera frame is required.",
+        )
+
+    def test_face_recognition_rejects_non_object_payload(self):
+        self.login_as_student()
+        response = self.client.post(
+            "/api/face/recognize",
+            json=["not", "an", "object"],
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_face_recognition_rejects_missing_frame(self):
+        self.login_as_student()
+        response = self.client.post(
+            "/api/face/recognize",
+            json={},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_face_recognition_rejects_oversized_request(self):
+        self.login_as_student()
+        response = self.client.post(
+            "/api/face/recognize",
+            data=b"x" * (2 * 1024 * 1024 + 1),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 413)
+
+    def test_student_registration_rejects_more_than_eight_face_samples(self):
+        self.login_as_admin()
+        with patch.object(attendance_app, "prepare_face_samples") as prepare:
+            response = self.client.post(
+                "/api/students",
+                json={
+                    "roll_no": "TOO-MANY-" + os.urandom(4).hex(),
+                    "name": "Too Many Samples",
+                    "password": "valid-password-123",
+                    "face_frames": ["frame"] * 9,
+                },
+            )
+        self.assertEqual(response.status_code, 400)
+        prepare.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
