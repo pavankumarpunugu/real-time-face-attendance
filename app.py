@@ -452,6 +452,31 @@ def parse_class_start(class_info):
     )
 
 
+ATTENDANCE_WINDOW_MINUTES = 10
+
+
+def attendance_window_error(class_info, now):
+    """Return a user-facing error when attendance is outside the first 10 minutes."""
+    start_dt = parse_class_start(class_info)
+    close_dt = start_dt + timedelta(minutes=ATTENDANCE_WINDOW_MINUTES)
+
+    if now < start_dt:
+        return (
+            "Attendance opens at "
+            + start_dt.strftime("%I:%M %p")
+            + "."
+        )
+
+    if now >= close_dt:
+        return (
+            "The 10-minute attendance window closed at "
+            + close_dt.strftime("%I:%M %p")
+            + "."
+        )
+
+    return None
+
+
 def parse_db_datetime(value):
 
     if isinstance(value, str):
@@ -2462,60 +2487,16 @@ def mark_attendance():
         ), 400
 
     try:
-
-        start_dt = parse_class_start(
-            class_info
-        )
-
-        duration = int(
-            class_info[
-                "duration_minutes"
-            ]
-            or 60
-        )
-
-    except (
-        TypeError,
-        ValueError
-    ):
-
+        now = india_now().replace(tzinfo=None)
+        window_error = attendance_window_error(class_info, now)
+    except (TypeError, ValueError):
         return jsonify(
             ok=False,
             error="Invalid class schedule."
         ), 500
 
-    now = india_now().replace(
-        tzinfo=None
-    )
-
-    end_dt = (
-        start_dt
-        + timedelta(
-            minutes=duration
-        )
-    )
-
-    if now < start_dt:
-
-        return jsonify(
-            ok=False,
-            error=(
-                "Class has not started yet. "
-                f"Please wait until "
-                f"{start_dt.strftime('%I:%M %p')}."
-            )
-        ), 400
-
-    if now >= end_dt:
-
-        return jsonify(
-            ok=False,
-            error=(
-                "This class has already ended. "
-                f"Attendance closed at "
-                f"{end_dt.strftime('%I:%M %p')}."
-            )
-        ), 400
+    if window_error:
+        return jsonify(ok=False, error=window_error), 400
 
     try:
 
@@ -3420,45 +3401,20 @@ def generate_qr():
 
     class_start = parse_class_start(class_info)
 
-    class_end = (
+    attendance_close = (
         class_start
-        + timedelta(
-            minutes=int(
-                class_info["duration_minutes"]
-                or 60
-            )
-        )
+        + timedelta(minutes=ATTENDANCE_WINDOW_MINUTES)
     )
 
-    if now < class_start:
-
-        return jsonify(
-            ok=False,
-            error=(
-                "This class hasn't started yet. "
-                "You can generate the QR code from "
-                + class_start.strftime("%I:%M %p")
-                + "."
-            )
-        ), 400
-
-    if now >= class_end:
-
-        return jsonify(
-            ok=False,
-            error=(
-                "This class has already ended. "
-                "QR generation was only available until "
-                + class_end.strftime("%I:%M %p")
-                + "."
-            )
-        ), 400
+    window_error = attendance_window_error(class_info, now)
+    if window_error:
+        return jsonify(ok=False, error=window_error), 400
 
     token = secrets.token_urlsafe(24)
 
     expires_at = min(
         now + timedelta(seconds=QR_EXPIRY_SECONDS),
-        class_end
+        attendance_close
     )
 
     q(
@@ -3635,15 +3591,9 @@ def qr_mark_attendance():
             error="This QR code is not valid for today's class."
         ), 400
 
-    class_start = parse_class_start(class_info)
-    class_end = class_start + timedelta(
-        minutes=int(class_info["duration_minutes"] or 60)
-    )
-    if now < class_start or now >= class_end:
-        return jsonify(
-            ok=False,
-            error="The class is not currently in session."
-        ), 400
+    window_error = attendance_window_error(class_info, now)
+    if window_error:
+        return jsonify(ok=False, error=window_error), 400
 
     try:
 
