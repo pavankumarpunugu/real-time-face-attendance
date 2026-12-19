@@ -98,6 +98,26 @@ class FaceEngineImageInputTests(unittest.TestCase):
             }),
         }
 
+    def test_invalidate_recognizer_cache_clears_module_fingerprint(self):
+        self.engine._cached_model_fingerprint = "stale-fingerprint"
+        self.engine._cached_recognizer = FakeRecognizer()
+        self.engine._cached_students_by_id = {7: self.enrolled_student()}
+
+        self.engine.invalidate_recognizer_cache()
+
+        self.assertIsNone(self.engine._cached_model_fingerprint)
+        self.assertIsNone(self.engine._cached_recognizer)
+        self.assertEqual(self.engine._cached_students_by_id, {})
+
+    def test_invalidation_forces_retraining_after_enrollment_change(self):
+        original = self.enrolled_student()
+        first, _ = self.engine._get_trained_recognizer([original])
+        self.engine.invalidate_recognizer_cache()
+        second, _ = self.engine._get_trained_recognizer([original])
+
+        self.assertIsNot(first, second)
+        self.assertEqual(len(self.recognizers), 2)
+
     def test_recognizer_is_reused_when_enrollment_data_is_unchanged(self):
         student = self.enrolled_student()
         first, first_map = self.engine._get_trained_recognizer([student])
