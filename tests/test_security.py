@@ -437,8 +437,8 @@ class SecurityRegressionTests(unittest.TestCase):
         fixed_now = attendance_app.datetime(
             2026, 12, 19, 10, 5, tzinfo=attendance_app.IST
         )
-        with patch.object(attendance_app, "india_now", return_value=fixed_now), \\
-             patch.object(attendance_app, "today_string", return_value="2026-12-19"), \\
+        with patch.object(attendance_app, "india_now", return_value=fixed_now), \
+             patch.object(attendance_app, "today_string", return_value="2026-12-19"), \
              patch.object(attendance_app, "recognize_face", return_value=(own_student, 22.0)):
             face_response = self.client.post(
                 "/api/face/recognize",
@@ -470,8 +470,8 @@ class SecurityRegressionTests(unittest.TestCase):
         fixed_now = attendance_app.datetime(
             2026, 12, 19, 10, 5, tzinfo=attendance_app.IST
         )
-        with patch.object(attendance_app, "india_now", return_value=fixed_now), \\
-             patch.object(attendance_app, "today_string", return_value="2026-12-19"), \\
+        with patch.object(attendance_app, "india_now", return_value=fixed_now), \
+             patch.object(attendance_app, "today_string", return_value="2026-12-19"), \
              patch.object(attendance_app, "recognize_face", return_value=(own_student, 22.0)):
             face_response = self.client.post(
                 "/api/face/recognize",
