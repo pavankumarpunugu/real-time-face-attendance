@@ -15,6 +15,20 @@ class FakeImageArray:
     shape = (480, 640, 3)
 
 
+class FakeTrainingArray:
+    def __init__(self, value):
+        self.value = value
+        self.shape = (100, 100) if isinstance(value, list) and len(value) == 100 else (1,)
+
+
+class FakeRecognizer:
+    def __init__(self):
+        self.train_calls = 0
+
+    def train(self, faces, labels):
+        self.train_calls += 1
+
+
 class FaceEngineImageInputTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -27,10 +41,21 @@ class FaceEngineImageInputTests(unittest.TestCase):
             return FakeImageArray()
 
         fake_cv2.imdecode = imdecode
+        fake_cv2.face = types.SimpleNamespace(
+            LBPHFaceRecognizer_create=lambda: cls.new_recognizer()
+        )
+        cls.recognizers = []
+
+        def new_recognizer():
+            recognizer = FakeRecognizer()
+            cls.recognizers.append(recognizer)
+            return recognizer
 
         fake_numpy = types.ModuleType("numpy")
         fake_numpy.uint8 = "uint8"
+        fake_numpy.int32 = "int32"
         fake_numpy.frombuffer = lambda raw, dtype: raw
+        fake_numpy.asarray = lambda value, dtype=None: FakeTrainingArray(value)
 
         fake_mtcnn = types.ModuleType("mtcnn")
         fake_mtcnn.MTCNN = type("MTCNN", (), {})
@@ -54,6 +79,50 @@ class FaceEngineImageInputTests(unittest.TestCase):
 
     def setUp(self):
         self.decode_calls.clear()
+        self.recognizers.clear()
+        self.engine._cached_model_fingerprint = None
+        self.engine._cached_recognizer = None
+        self.engine._cached_students_by_id = {}
+
+    @staticmethod
+    def enrolled_student(name="Test Student", sample_value=1):
+        sample = [[sample_value for _ in range(100)] for _ in range(100)]
+        import json
+        return {
+            "id": 7,
+            "name": name,
+            "roll_no": "TEST-007",
+            "face_embeddings": json.dumps({
+                "algorithm": "opencv-lbph-v1",
+                "samples": [sample],
+            }),
+        }
+
+    def test_recognizer_is_reused_when_enrollment_data_is_unchanged(self):
+        student = self.enrolled_student()
+        first, first_map = self.engine._get_trained_recognizer([student])
+        second, second_map = self.engine._get_trained_recognizer([student])
+        self.assertIs(first, second)
+        self.assertIs(first_map, second_map)
+        self.assertEqual(len(self.recognizers), 1)
+        self.assertEqual(self.recognizers[0].train_calls, 1)
+
+    def test_recognizer_cache_invalidates_when_student_identity_changes(self):
+        original = self.enrolled_student(name="Original Name")
+        changed = self.enrolled_student(name="Changed Name")
+        first, _ = self.engine._get_trained_recognizer([original])
+        second, student_map = self.engine._get_trained_recognizer([changed])
+        self.assertIsNot(first, second)
+        self.assertEqual(len(self.recognizers), 2)
+        self.assertEqual(student_map[7]["name"], "Changed Name")
+
+    def test_recognizer_cache_invalidates_when_face_samples_change(self):
+        original = self.enrolled_student(sample_value=1)
+        changed = self.enrolled_student(sample_value=2)
+        first, _ = self.engine._get_trained_recognizer([original])
+        second, _ = self.engine._get_trained_recognizer([changed])
+        self.assertIsNot(first, second)
+        self.assertEqual(len(self.recognizers), 2)
 
     def test_rejects_oversized_dimensions_before_opencv_decode(self):
         frame = self.data_url(1281, 720)
