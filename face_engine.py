@@ -26,12 +26,20 @@ def decode_image(data_url):
         raise ValueError("An image frame is required.")
     try:
         encoded = data_url.split(",", 1)[1] if "," in data_url else data_url
+        # Reject oversized frames before decoding to avoid unnecessary memory use.
+        if len(encoded) > 1_500_000:
+            raise ValueError("The camera image is too large. Please retry with a smaller frame.")
         raw = base64.b64decode(encoded, validate=True)
+        if len(raw) > 1_000_000:
+            raise ValueError("The camera image is too large. Please retry with a smaller frame.")
         image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
     except (ValueError, binascii.Error) as exc:
         raise ValueError("The submitted camera image is invalid.") from exc
     if image is None:
         raise ValueError("The submitted camera image could not be decoded.")
+    height, width = image.shape[:2]
+    if width > 1280 or height > 720:
+        raise ValueError("Camera image dimensions must not exceed 1280 x 720.")
     return image
 
 
@@ -57,6 +65,8 @@ def extract_face(image):
 def prepare_face_samples(image_data_urls, minimum=3):
     if not isinstance(image_data_urls, list) or len(image_data_urls) < minimum:
         raise ValueError(f"Capture at least {minimum} face samples.")
+    if len(image_data_urls) > 8:
+        raise ValueError("Capture no more than 8 face samples.")
     samples = []
     for frame in image_data_urls:
         face = extract_face(decode_image(frame))
