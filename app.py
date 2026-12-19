@@ -2350,6 +2350,11 @@ def recognize_face_api():
     user = current_user()
     qr_token_hash = None
     if user["role"] == "student":
+        # A new verification attempt invalidates any earlier proof, including
+        # when the submitted QR token or frame is invalid.
+        session.pop("face_verified_student_id", None)
+        session.pop("face_verified_at", None)
+        session.pop("face_verified_qr_hash", None)
         # A student face check must be tied to the exact live QR token. This
         # prevents a standalone face API call from authorizing later attendance.
         qr_token = data.get("qr_token")
