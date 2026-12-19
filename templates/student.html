@@ -1083,10 +1083,12 @@ async function scanFaceForQr() {
             return;
         }
         const canvas = document.createElement("canvas");
+        // Match the admin enrollment capture dimensions (up to 640x480).
+        // Keeping comparable source detail reduces cross-device LBPH variation.
         const scale = Math.min(
             1,
-            480 / qrVideo.videoWidth,
-            360 / qrVideo.videoHeight
+            640 / qrVideo.videoWidth,
+            480 / qrVideo.videoHeight
         );
         canvas.width = Math.round(qrVideo.videoWidth * scale);
         canvas.height = Math.round(qrVideo.videoHeight * scale);
@@ -1096,7 +1098,7 @@ async function scanFaceForQr() {
         const response = await fetch("/api/face/recognize", {
             method: "POST", credentials: "same-origin",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({frame: canvas.toDataURL("image/jpeg", 0.68)})
+            body: JSON.stringify({frame: canvas.toDataURL("image/jpeg", 0.82)})
         });
         const match = await response.json();
         if (!response.ok) throw new Error(match.error || "Face verification failed.");
