@@ -50,6 +50,12 @@ from face_engine import (
 
 app = Flask(__name__)
 
+
+@app.context_processor
+def inject_deployment_context():
+    """Expose an explicit staging label without changing production behavior."""
+    return {"is_staging": os.environ.get("APP_ENV", "").strip().lower() == "staging"}
+
 # Reject oversized request bodies before Flask parses JSON or image payloads.
 # 2 MiB comfortably covers the current three-frame JPEG enrollment flow.
 app.config["MAX_CONTENT_LENGTH"] = int(
