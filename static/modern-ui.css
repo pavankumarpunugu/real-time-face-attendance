@@ -108,3 +108,120 @@
  .ui-card,.ui-btn,.ui-btn::before,.ui-btn-liquid::before,.ui-overlay-wrap,.ui-overlay,.ui-auth-panel,.ui-link::after,.ui-btn-arrow .ui-arrow,.ui-field label{transition:none!important}
  .ui-btn-magnetic{transform:none!important}
 }
+
+
+/* -------------------------------------------------------------------------
+   FaceAttend application bridge
+   Applies the modern system to the EXISTING Flask templates. The original
+   templates intentionally retain their form names, IDs, routes and handlers.
+--------------------------------------------------------------------------- */
+:root{
+  color-scheme:dark;
+  --bg-main:#0b1120;--bg-surface:rgba(24,34,57,.82);--bg-input:rgba(9,16,31,.82);
+  --primary:#818cf8;--secondary:#f472b6;--accent:#34d399;
+  --text-main:#f8fafc;--text-muted:#a6b2c8;--border-glass:rgba(167,185,226,.17);
+}
+html{min-height:100%;background:#0b1120;scroll-behavior:smooth}
+body,body[data-theme="dark"]{
+  min-height:100vh;color:var(--text-main)!important;
+  background:radial-gradient(ellipse at 12% 0%,rgba(79,70,229,.20),transparent 36%),
+             radial-gradient(ellipse at 92% 18%,rgba(219,39,119,.13),transparent 32%),
+             radial-gradient(ellipse at 55% 100%,rgba(5,150,105,.10),transparent 38%),
+             linear-gradient(145deg,#080e1c 0%,#101a30 52%,#0b1120 100%)!important;
+  background-attachment:fixed!important;
+}
+body[data-theme="light"]{color:#172033!important;background:linear-gradient(135deg,#eef2ff,#f8fafc 52%,#fdf2f8)!important}
+::selection{background:rgba(129,140,248,.35);color:#fff}
+.topbar,.topbar.ui-navbar{
+  min-height:72px;padding:12px clamp(18px,4vw,64px)!important;
+  background:rgba(8,14,28,.78)!important;border:0!important;border-bottom:1px solid var(--border-glass)!important;
+  box-shadow:0 12px 40px rgba(0,0,0,.22)!important;
+  -webkit-backdrop-filter:blur(22px) saturate(145%)!important;backdrop-filter:blur(22px) saturate(145%)!important;
+}
+.brand{color:#f8fafc!important;letter-spacing:-.04em}
+.brand-mark{box-shadow:0 0 28px rgba(99,102,241,.45)!important}
+.topbar nav{align-items:center;gap:clamp(8px,1.2vw,20px)}
+.topbar nav a,.nav-link-button{
+  color:#c4cde0!important;border-radius:10px;padding:9px 11px;
+  transition:background .25s,color .25s,transform .25s;
+}
+.topbar nav a:hover,.topbar nav a.is-current,.nav-link-button:hover{
+  color:#fff!important;background:rgba(129,140,248,.15)!important;
+}
+.nav-link-button{background:transparent!important}
+.container{width:min(1240px,calc(100% - 40px));max-width:1240px;margin:clamp(26px,4vw,54px) auto!important;padding:0!important}
+h1,h2,h3,h4{color:var(--text-main)!important;letter-spacing:-.035em}
+h1{font-size:clamp(2rem,4vw,3rem)!important;font-weight:800}
+h2{font-size:clamp(1.25rem,2.2vw,1.65rem)!important;font-weight:750}
+p,.muted,.hint,.status,.eyebrow{color:var(--text-muted)}
+.eyebrow,.welcome-kicker{color:#a5b4fc!important;letter-spacing:.16em!important;font-weight:800}
+.page-head,.student-hero{margin-bottom:28px}
+.card,.panel,.login-card,.result-box,.attendance-help,.student-welcome-strip,.dashboard-toolbar,
+.admin-tabs,.qr-step,.report-card,.table-wrap,.camera{
+  color:var(--text-main)!important;background:linear-gradient(145deg,rgba(30,42,68,.88),rgba(17,27,47,.88))!important;
+  border:1px solid var(--border-glass)!important;border-radius:20px!important;
+  box-shadow:0 16px 44px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.055)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(135%);backdrop-filter:blur(18px) saturate(135%);
+}
+.card,.panel{transition:transform .38s var(--ease-smooth),border-color .3s,box-shadow .38s}
+.card:hover,.panel:hover{border-color:rgba(129,140,248,.34)!important;box-shadow:0 22px 54px rgba(0,0,0,.28),0 0 28px rgba(99,102,241,.07)!important}
+.cards{gap:20px}
+.cards .card{min-height:158px;position:relative;overflow:hidden}
+.cards .card::before{height:3px!important;opacity:.9}
+.card span,.card small{color:#aab6cc!important}
+.card strong{color:#fff!important;font-size:clamp(2rem,4vw,2.8rem)!important}
+.panel{padding:clamp(18px,2.5vw,30px)!important}
+.admin-tabs{position:sticky;top:84px;z-index:20;padding:8px!important;gap:7px!important}
+.admin-tab-btn{color:#b7c3d9!important;border:1px solid transparent!important;border-radius:11px!important;background:transparent!important}
+.admin-tab-btn:hover{background:rgba(129,140,248,.12)!important;color:#fff!important}
+.admin-tab-btn.active{color:#fff!important;background:linear-gradient(110deg,rgba(99,102,241,.30),rgba(236,72,153,.16))!important;border-color:rgba(165,180,252,.25)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)!important}
+button,.button,.primary,.secondary,.success,.danger{
+  border-radius:12px!important;font-weight:750!important;transition:transform .25s var(--ease-smooth),box-shadow .25s,filter .25s!important
+}
+button:hover,.button:hover{filter:brightness(1.08)}
+.primary,.button.primary,.quick-action-primary{
+  color:#fff!important;background:linear-gradient(115deg,#4f46e5,#7c3aed 55%,#db2777)!important;
+  border:1px solid rgba(199,210,254,.22)!important;box-shadow:0 9px 26px rgba(99,102,241,.28)!important
+}
+.secondary{background:rgba(129,140,248,.14)!important;color:#c7d2fe!important;border:1px solid rgba(129,140,248,.22)!important}
+.success{background:linear-gradient(110deg,#059669,#10b981)!important;color:#fff!important}
+.danger{background:linear-gradient(110deg,#b91c1c,#ef4444)!important;color:#fff!important}
+input,select,textarea{
+  color:#f8fafc!important;background:rgba(8,15,29,.72)!important;border:1px solid rgba(167,185,226,.22)!important;
+  border-radius:11px!important;min-height:44px;transition:border-color .22s,box-shadow .22s,background .22s!important
+}
+input::placeholder,textarea::placeholder{color:#7f8da7!important}
+input:focus,select:focus,textarea:focus{border-color:#818cf8!important;box-shadow:0 0 0 3px rgba(99,102,241,.2)!important;outline:0!important}
+label{color:#dbe5f7!important}
+table{color:#dce5f5!important;border-color:var(--border-glass)!important}
+th{color:#c7d2fe!important;background:rgba(99,102,241,.15)!important}
+td,th{border-color:rgba(167,185,226,.13)!important}
+tr:hover td{background:rgba(129,140,248,.055)!important}
+a{transition:color .2s}
+a:not(.button):not(.quick-action){color:#a5b4fc}
+a:not(.button):not(.quick-action):hover{color:#f0abfc}
+.error{background:rgba(127,29,29,.32)!important;color:#fecaca!important;border-color:rgba(248,113,113,.3)!important}
+.success-message,.alert-success{background:rgba(6,95,70,.28)!important;color:#a7f3d0!important}
+.camera{background:#050a14!important}
+.camera video{border:1px solid rgba(167,185,226,.2);box-shadow:0 12px 32px rgba(0,0,0,.3)}
+.dashboard-toolbar{padding:16px 20px!important}
+.quick-action{border:1px solid var(--border-glass)!important;background:rgba(255,255,255,.045)!important;color:#dce5f5!important;border-radius:11px!important}
+.attendance-ring{filter:drop-shadow(0 0 18px rgba(99,102,241,.22))}
+.qr-step.active{border-color:rgba(129,140,248,.5)!important;background:rgba(99,102,241,.16)!important}
+.app-footer{color:#8290aa!important;border-top:1px solid var(--border-glass)!important;background:rgba(8,14,28,.45)!important}
+.deployment-notice{background:rgba(15,23,42,.92)!important;color:#dbeafe!important;border-bottom:1px solid var(--border-glass)!important}
+.skip-link:focus{z-index:9999}
+:focus-visible{outline:2px solid #a5b4fc!important;outline-offset:3px}
+@keyframes ui-page-enter{from{opacity:0;transform:translate3d(0,12px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+#main-content{animation:ui-page-enter .55s var(--ease-smooth) both}
+.cards .card:nth-child(2){animation-delay:.07s}.cards .card:nth-child(3){animation-delay:.14s}.cards .card:nth-child(4){animation-delay:.21s}
+@media(max-width:760px){
+ .container{width:min(100% - 28px,1240px);margin:24px auto!important}
+ .topbar{padding:12px 16px!important;flex-wrap:wrap}
+ .topbar nav{background:rgba(12,20,38,.98)!important;border:1px solid var(--border-glass)!important;border-radius:14px;padding:12px!important}
+ .admin-tabs{top:8px;overflow-x:auto;flex-wrap:nowrap!important}
+ .admin-tab-btn{white-space:nowrap}
+ .cards{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))!important}
+ .student-hero,.page-head{align-items:flex-start;flex-direction:column}
+}
+@media(prefers-reduced-motion:reduce){#main-content{animation:none!important}.card,.panel{transition:none!important}}
