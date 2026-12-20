@@ -712,10 +712,14 @@ def login():
             "Invalid username or password."
         )
 
-    return render_template(
+    response = make_response(render_template(
         "login.html",
         error=error
-    )
+    ))
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
 
 
 @app.route("/change-password", methods=["GET", "POST"])
