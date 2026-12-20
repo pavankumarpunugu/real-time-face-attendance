@@ -59,25 +59,39 @@
 <footer class="app-footer"><span>FaceAttend · Staging demo · Created by Pavan Kumar</span><span><a href="https://real-time-face-attendance-1.onrender.com" target="_blank" rel="noopener noreferrer">Visit production application</a></span></footer>
 <script>
 (function () {
+  "use strict";
   const root = document.body;
   const toggle = document.getElementById("themeToggle");
   const navToggle = document.querySelector(".mobile-nav-toggle");
   const nav = document.getElementById("primary-nav");
-  // Staging always opens in dark mode; a manual toggle lasts for this visit only.
-  const savedTheme = "dark";
-  function applyTheme(theme) {
-    root.dataset.theme = theme;
+  const THEME_KEY = "faceattend-theme";
+  function readTheme() {
+    try {
+      const value = localStorage.getItem(THEME_KEY);
+      return value === "light" || value === "dark" ? value : "dark";
+    } catch (_) { return "dark"; }
+  }
+  function applyTheme(theme, persist) {
+    const selected = theme === "light" ? "light" : "dark";
+    root.dataset.theme = selected;
+    document.documentElement.style.colorScheme = selected;
     if (toggle) {
-      toggle.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
-      toggle.querySelector(".theme-label").textContent = theme === "dark" ? "Dark" : "Light";
+      toggle.setAttribute("aria-label", selected === "dark" ? "Switch to light theme" : "Switch to dark theme");
+      toggle.setAttribute("aria-pressed", String(selected === "dark"));
+      const label = toggle.querySelector(".theme-label");
+      if (label) label.textContent = selected === "dark" ? "Dark" : "Light";
+      const icon = toggle.querySelector("[aria-hidden='true']");
+      if (icon) icon.textContent = selected === "dark" ? "☾" : "☀";
     }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === "dark" ? "#111a17" : "#f5f5f0";
+    if (meta) meta.content = selected === "dark" ? "#0b1120" : "#f3f6fc";
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, selected); } catch (_) {}
+    }
   }
-  applyTheme(savedTheme === "dark" ? "dark" : "light");
+  applyTheme(readTheme(), false);
   if (toggle) toggle.addEventListener("click", function () {
-    const next = root.dataset.theme === "dark" ? "light" : "dark";
-    applyTheme(next);
+    applyTheme(root.dataset.theme === "dark" ? "light" : "dark", true);
   });
   if (navToggle && nav) navToggle.addEventListener("click", function () {
     const isOpen = nav.classList.toggle("is-open");
@@ -92,8 +106,6 @@
         const target = new URL(link.href, window.location.origin);
         if (target.pathname === currentPath && !target.hash) link.classList.add("is-current");
       } catch (_) {}
-    });
-    nav.querySelectorAll("a").forEach(function (link) {
       link.addEventListener("click", function () {
         nav.classList.remove("is-open");
         if (navToggle) navToggle.setAttribute("aria-expanded", "false");
