@@ -322,29 +322,49 @@ def init_db():
                 raise RuntimeError(
                     "ADMIN_PASSWORD must be configured before the first admin account is created."
                 )
-            if len(admin_password) < 12:
+            staging_mode = os.environ.get("APP_ENV", "").strip().lower() == "staging"
+            if not staging_mode and len(admin_password) < 12:
                 raise RuntimeError("ADMIN_PASSWORD must contain at least 12 characters.")
 
-            conn.execute(
-                text(
-                    """
-                    INSERT INTO users(
-                        username,
-                        password_hash,
-                        role
+            admin_username = os.environ.get("ADMIN_USER", "admin")
+            admin_hash = generate_password_hash(admin_password)
+
+            if staging_mode:
+                # Keep the isolated demo admin credentials predictable for recruiter access.
+                existing_admin_id = conn.execute(
+                    text("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1")
+                ).scalar()
+                if existing_admin_id is not None:
+                    conn.execute(
+                        text(
+                            """
+                            UPDATE users
+                            SET username=:u, password_hash=:p, must_change_password=FALSE
+                            WHERE id=:id
+                            """
+                        ),
+                        {"u": admin_username, "p": admin_hash, "id": existing_admin_id}
                     )
-                    VALUES(
-                        :u,
-                        :p,
-                        'admin'
+                else:
+                    conn.execute(
+                        text(
+                            """
+                            INSERT INTO users(username, password_hash, role)
+                            VALUES(:u, :p, 'admin')
+                            """
+                        ),
+                        {"u": admin_username, "p": admin_hash}
                     )
-                    """
-                ),
-                {
-                    "u": os.environ.get("ADMIN_USER", "admin"),
-                    "p": generate_password_hash(admin_password)
-                }
-            )
+            else:
+                conn.execute(
+                    text(
+                        """
+                        INSERT INTO users(username, password_hash, role)
+                        VALUES(:u, :p, 'admin')
+                        """
+                    ),
+                    {"u": admin_username, "p": admin_hash}
+                )
 
 
 IST = ZoneInfo("Asia/Kolkata")
