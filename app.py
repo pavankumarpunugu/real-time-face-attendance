@@ -12,6 +12,7 @@ import qrcode
 
 from flask import (
     Flask,
+    make_response,
     render_template,
     request,
     jsonify,
