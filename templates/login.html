@@ -1,15 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<style>
-.demo-login-info{margin:22px 0 20px;padding:17px 18px;text-align:left;border:1px solid rgba(91,166,255,.32);border-radius:16px;background:linear-gradient(145deg,rgba(35,76,126,.28),rgba(22,45,77,.32));}
-.demo-login-heading{font-size:14px;font-weight:800;letter-spacing:.04em;color:#8fdcff;text-transform:uppercase;}
-.demo-login-info p{margin:7px 0 13px;color:#b8cbe5;font-size:13px;line-height:1.5;}
-.demo-credential-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 11px;margin-top:7px;border:1px solid rgba(148,181,235,.15);border-radius:10px;background:rgba(5,15,29,.48);}
-.demo-credential-row span{font-size:13px;color:#9fb5d4;font-weight:600;}
-.demo-credential-row code{font-size:14px;font-weight:800;color:#f2f7ff;letter-spacing:.03em;}
-.demo-login-info small{display:block;margin-top:11px;color:#91a9ca;font-size:11px;}
-</style>
+
 
 <div class="login-card">
 
@@ -55,11 +47,9 @@
     </form>
 
 {% if not current_user() %}
-    <section class="demo-login-info" aria-label="Demo login details">
-        <div class="demo-login-heading">For demo</div>
-        <div class="demo-credential-row"><span>Username:</span><code>admin</code></div>
-        <div class="demo-credential-row"><span>Password:</span><code>admin123</code></div>
-    </section>
+    <p class="muted demo-login-hint" style="margin:14px 0 0;text-align:center;font-size:13px;">
+        Demo: <strong>username admin</strong> · <strong>password admin123</strong>
+    </p>
 {% endif %}
 
 </div>
