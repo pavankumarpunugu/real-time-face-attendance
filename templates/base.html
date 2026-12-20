@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body data-motion="refined">
+<body data-motion="refined" data-theme="dark">
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="topbar">
   <a class="brand" href="{{ url_for('home') }}" aria-label="FaceAttend home">
@@ -41,15 +41,10 @@
     <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark theme" title="Toggle theme"><span aria-hidden="true">◐</span><span class="theme-label">Theme</span></button>
   </div>
 </header>
-<header class="deployment-notice" role="status" style="background:#fff4d6;color:#553b00;border-bottom:1px solid #e7c96d;padding:14px 20px;text-align:center;font-size:14px;line-height:1.55">
+<header class="deployment-notice" role="status" style="background:#101b30;color:#dceaff;border-bottom:1px solid rgba(148,181,235,.18);padding:14px 20px;text-align:center;font-size:14px;line-height:1.55">
   <strong>STAGING DEMO ENVIRONMENT</strong> — This is a demonstration copy, not the production attendance system.
-  <div style="margin-top:5px">Created by <strong>Pavan Kumar</strong>. For the original production application, visit <a href="https://real-time-face-attendance-1.onrender.com" target="_blank" rel="noopener noreferrer" style="font-weight:700;text-decoration:underline;color:inherit">Production application</a>.
-  Source: <a href="https://github.com/pavankumarpunugu/real-time-face-attendance" target="_blank" rel="noopener noreferrer" style="font-weight:700;text-decoration:underline;color:inherit">GitHub project</a>.</div>
-  <div style="margin:10px auto 0;padding:9px 14px;max-width:360px;background:#fff;border:1px solid #e7c96d;border-radius:8px;color:#553b00">
-    <strong>Demo login credentials</strong><br>
-    Username: <code>admin</code><br>
-    Password: <code>admin123</code>
-  </div>
+  <div style="margin-top:5px">Created by <strong>Pavan Kumar</strong>. For the original production application, visit <a href="https://real-time-face-attendance-1.onrender.com" target="_blank" rel="noopener noreferrer" style="font-weight:700;text-decoration:underline;color:#75cfff">Production application</a>.
+  Source: <a href="https://github.com/pavankumarpunugu/real-time-face-attendance" target="_blank" rel="noopener noreferrer" style="font-weight:700;text-decoration:underline;color:#75cfff">GitHub project</a>.</div>
  </header>
 <main class="container" id="main-content">
   {% block content %}{% endblock %}
@@ -61,8 +56,8 @@
   const toggle = document.getElementById("themeToggle");
   const navToggle = document.querySelector(".mobile-nav-toggle");
   const nav = document.getElementById("primary-nav");
-  let savedTheme = "light";
-  try { savedTheme = localStorage.getItem("faceattend-theme") || "light"; } catch (_) {}
+  // Staging always opens in dark mode; a manual toggle lasts for this visit only.
+  const savedTheme = "dark";
   function applyTheme(theme) {
     root.dataset.theme = theme;
     if (toggle) {
@@ -76,7 +71,6 @@
   if (toggle) toggle.addEventListener("click", function () {
     const next = root.dataset.theme === "dark" ? "light" : "dark";
     applyTheme(next);
-    try { localStorage.setItem("faceattend-theme", next); } catch (_) {}
   });
   if (navToggle && nav) navToggle.addEventListener("click", function () {
     const isOpen = nav.classList.toggle("is-open");
