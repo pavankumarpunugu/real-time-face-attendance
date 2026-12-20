@@ -1,7 +1,9 @@
 /* FaceAttend Modern UI interaction engine — vanilla ES6+, no dependencies. */
 (() => {
   "use strict";
-  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reducedMotion = window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
   document.querySelectorAll("[data-auth-toggle]").forEach((toggle) => {
     toggle.addEventListener("click", (event) => {
       const mode = toggle.getAttribute("data-auth-toggle");
@@ -12,11 +14,15 @@
       box.setAttribute("data-auth-mode", mode);
     });
   });
+
   if (!reducedMotion && window.matchMedia("(pointer: fine)").matches) {
     document.querySelectorAll(".ui-btn-magnetic").forEach((button) => {
       let frame = 0;
-      const strength = Number(button.getAttribute("data-magnetic-strength")) || .18;
-      const reset = () => { cancelAnimationFrame(frame); button.style.transform = ""; };
+      const strength = Number(button.getAttribute("data-magnetic-strength")) || 0.18;
+      const reset = () => {
+        cancelAnimationFrame(frame);
+        button.style.transform = "";
+      };
       button.addEventListener("pointermove", (event) => {
         const rect = button.getBoundingClientRect();
         const dx = event.clientX - (rect.left + rect.width / 2);
@@ -30,12 +36,15 @@
       button.addEventListener("pointercancel", reset);
     });
   }
+
   document.querySelectorAll("[data-toggle-password]").forEach((toggle) => {
     toggle.addEventListener("click", () => {
       const id = toggle.getAttribute("aria-controls");
       const wrapper = toggle.closest(".ui-password-wrap");
       const selector = toggle.getAttribute("data-toggle-password");
-      const input = (id && document.getElementById(id)) || (wrapper && wrapper.querySelector("input")) || (selector && document.querySelector(selector));
+      const input = (id && document.getElementById(id)) ||
+        (wrapper && wrapper.querySelector("input")) ||
+        (selector && document.querySelector(selector));
       if (!input || !("type" in input)) return;
       const showing = input.type === "password";
       input.type = showing ? "text" : "password";
@@ -44,6 +53,7 @@
       toggle.textContent = showing ? "Hide" : "Show";
     });
   });
+
   const items = document.querySelectorAll(".ui-reveal");
   if (reducedMotion || !("IntersectionObserver" in window)) {
     items.forEach((item) => item.classList.add("ui-is-visible"));
@@ -54,7 +64,7 @@
         entry.target.classList.add("ui-is-visible");
         currentObserver.unobserve(entry.target);
       });
-    }, { threshold: .12, rootMargin: "0px 0px -40px 0px" });
+    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
     items.forEach((item) => observer.observe(item));
   }
 })();
