@@ -54,11 +54,13 @@
 
     </form>
 
+{% if not current_user() %}
     <section class="demo-login-info" aria-label="Demo login details">
         <div class="demo-login-heading">For demo</div>
         <div class="demo-credential-row"><span>Username:</span><code>admin</code></div>
         <div class="demo-credential-row"><span>Password:</span><code>admin123</code></div>
     </section>
+{% endif %}
 
 </div>
 
