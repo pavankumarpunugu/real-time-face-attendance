@@ -433,3 +433,174 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after {scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+/* ==========================================================================
+   FACEATTEND MOTION SYSTEM — premium, composited motion utilities
+   Motion is intentionally limited to transform and opacity. No layout
+   dimensions or positional properties are animated by this layer.
+========================================================================== */
+:root {
+  --ease-out:cubic-bezier(.22,1,.36,1);
+  --ease-spring:cubic-bezier(.34,1.56,.64,1);
+  --ease-in-out:cubic-bezier(.76,0,.24,1);
+  --duration-fast:180ms;
+  --duration-smooth:420ms;
+  --duration-reveal:680ms;
+  --motion-distance:16px;
+  --motion-lift:3px;
+}
+
+/* Reveal engine: JS adds .ui-motion-enabled and .ui-reveal after parsing.
+   Without JS, content remains visible. */
+.ui-motion-enabled .ui-reveal {
+  opacity:0;
+  transform:translate3d(0,var(--motion-distance),0);
+  transition:opacity var(--duration-reveal) var(--ease-out),
+             transform var(--duration-reveal) var(--ease-out);
+  transition-delay:var(--ui-reveal-delay,0ms);
+  will-change:opacity,transform;
+}
+.ui-motion-enabled .ui-reveal.ui-is-visible {
+  opacity:1;
+  transform:translate3d(0,0,0);
+  will-change:auto;
+}
+.ui-reveal-group > .ui-reveal:nth-child(1){--ui-reveal-delay:0ms}
+.ui-reveal-group > .ui-reveal:nth-child(2){--ui-reveal-delay:70ms}
+.ui-reveal-group > .ui-reveal:nth-child(3){--ui-reveal-delay:140ms}
+.ui-reveal-group > .ui-reveal:nth-child(4){--ui-reveal-delay:210ms}
+.ui-reveal-group > .ui-reveal:nth-child(5){--ui-reveal-delay:280ms}
+.ui-reveal-group > .ui-reveal:nth-child(6){--ui-reveal-delay:350ms}
+
+/* Tactile controls: one shared motion curve, no layout-affecting animation. */
+.ui-motion-button,
+button:not(:disabled),.button:not([aria-disabled="true"]),
+.primary:not(:disabled),.secondary:not(:disabled),
+.success:not(:disabled),.danger:not(:disabled),
+.theme-toggle,.mobile-nav-toggle {
+  transition-property:transform,opacity!important;
+  transition-duration:var(--duration-fast)!important;
+  transition-timing-function:var(--ease-out)!important;
+  transform:translate3d(0,0,0);
+  -webkit-tap-highlight-color:transparent;
+}
+button:not(:disabled):hover,.button:not([aria-disabled="true"]):hover,
+.primary:not(:disabled):hover,.secondary:not(:disabled):hover,
+.success:not(:disabled):hover,.danger:not(:disabled):hover,
+.theme-toggle:hover,.mobile-nav-toggle:hover {
+  transform:translate3d(0,-2px,0);
+}
+button:not(:disabled):active,.button:not([aria-disabled="true"]):active,
+.primary:not(:disabled):active,.secondary:not(:disabled):active,
+.success:not(:disabled):active,.danger:not(:disabled):active,
+.theme-toggle:active,.mobile-nav-toggle:active {
+  transform:translate3d(0,0,0) scale(.97);
+}
+.ui-btn-sheen,.ui-motion-button {position:relative;isolation:isolate;overflow:hidden}
+.ui-btn-sheen::after,.ui-motion-button::after {
+  content:"";position:absolute;inset:-1px;z-index:-1;pointer-events:none;
+  background:linear-gradient(110deg,transparent 25%,rgba(255,255,255,.22) 48%,transparent 70%);
+  transform:translate3d(-125%,0,0);opacity:0;
+  transition:transform 650ms var(--ease-out),opacity var(--duration-fast) var(--ease-out);
+}
+.ui-btn-sheen:hover::after,.ui-motion-button:hover::after {
+  transform:translate3d(125%,0,0);opacity:1;
+}
+.ui-icon-shift .ui-arrow,.ui-icon-shift [data-motion-icon] {
+  display:inline-block;transition:transform var(--duration-smooth) var(--ease-spring);
+}
+.ui-icon-shift:hover .ui-arrow,.ui-icon-shift:hover [data-motion-icon] {
+  transform:translate3d(4px,0,0);
+}
+
+/* Glass card hover: subtle lift + border light, with composited transform only. */
+.ui-motion-card,.card,.panel,.login-card,.quick-action,.report-card {
+  transform:translate3d(0,0,0);
+  transition:transform var(--duration-smooth) var(--ease-out)!important;
+  backface-visibility:hidden;
+}
+.ui-motion-card:hover,.card:hover,.panel:hover,.quick-action:hover,.report-card:hover {
+  transform:translate3d(0,-4px,0);
+}
+.ui-tilt {transform-style:preserve-3d;will-change:transform}
+.ui-tilt:hover {transition:transform 360ms var(--ease-out)!important}
+
+/* Inputs: static focus halo plus a tiny composited focus response. */
+input,select,textarea {
+  transition-property:transform!important;
+  transition-duration:var(--duration-fast)!important;
+  transition-timing-function:var(--ease-out)!important;
+}
+input:focus,select:focus,textarea:focus {
+  transform:translate3d(0,-1px,0);
+}
+.ui-float-label {position:relative}
+.ui-float-label label {
+  transform-origin:left center;
+  transition:transform var(--duration-fast) var(--ease-out),opacity var(--duration-fast) var(--ease-out);
+}
+.ui-float-label:focus-within label,
+.ui-float-label.is-filled label {transform:translate3d(0,-.2rem,0) scale(.86);opacity:.9}
+.ui-invalid,.is-invalid,[aria-invalid="true"] {animation:ui-validation-nudge 360ms var(--ease-out) both}
+@keyframes ui-validation-nudge {
+  0%,100%{transform:translate3d(0,0,0)}
+  25%{transform:translate3d(-3px,0,0)}
+  50%{transform:translate3d(3px,0,0)}
+  75%{transform:translate3d(-2px,0,0)}
+}
+
+/* Navigation indicator uses scaleX; existing links and routes are untouched. */
+#primary-nav a:not(.button),.ui-nav-link {
+  position:relative;
+}
+#primary-nav a:not(.button)::after,.ui-nav-link::after {
+  content:"";position:absolute;left:12px;right:12px;bottom:3px;height:2px;
+  border-radius:2px;background:linear-gradient(90deg,#818cf8,#f472b6);
+  transform:scaleX(0);transform-origin:left center;
+  transition:transform var(--duration-smooth) var(--ease-out);
+}
+#primary-nav a:not(.button):hover::after,
+#primary-nav a:not(.button).is-current::after,
+#primary-nav a:not(.button)[aria-current="page"]::after,
+.ui-nav-link:hover::after,.ui-nav-link[aria-current="page"]::after {
+  transform:scaleX(1);
+}
+
+/* Modal / dropdown / tab panels opt in via these reusable classes. */
+.ui-modal-backdrop,.modal-backdrop {
+  opacity:0;transition:opacity var(--duration-smooth) var(--ease-out);
+}
+.ui-modal-backdrop.is-open,.modal-backdrop.is-open {opacity:1}
+.ui-modal,.ui-dropdown,.ui-tab-panel {
+  opacity:0;transform:translate3d(0,8px,0) scale(.985);
+  transition:opacity var(--duration-smooth) var(--ease-out),
+             transform var(--duration-smooth) var(--ease-out);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+}
+.ui-modal.is-open,.ui-dropdown.is-open,.ui-tab-panel.is-active {
+  opacity:1;transform:translate3d(0,0,0) scale(1);
+}
+.ui-tab-indicator {transform:translate3d(var(--ui-tab-x,0),0,0) scaleX(var(--ui-tab-scale,1));transform-origin:left;transition:transform var(--duration-smooth) var(--ease-spring)}
+
+/* Utility classes for deliberate opt-in motion. */
+.ui-hover-lift {transition:transform var(--duration-smooth) var(--ease-out)}
+.ui-hover-lift:hover {transform:translate3d(0,-4px,0)}
+.ui-pressable {transition:transform var(--duration-fast) var(--ease-spring)}
+.ui-pressable:active {transform:scale(.97)}
+.ui-fade-in {animation:ui-fade-up var(--duration-reveal) var(--ease-out) both}
+.ui-stagger-1{animation-delay:70ms}.ui-stagger-2{animation-delay:140ms}
+.ui-stagger-3{animation-delay:210ms}.ui-stagger-4{animation-delay:280ms}
+@keyframes ui-fade-up {
+  from{opacity:0;transform:translate3d(0,16px,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
+}
+
+@media(prefers-reduced-motion:reduce) {
+  html{scroll-behavior:auto!important}
+  *,*::before,*::after {
+    animation-duration:.01ms!important;animation-iteration-count:1!important;
+    scroll-behavior:auto!important;transition-duration:.01ms!important;
+  }
+  .ui-motion-enabled .ui-reveal {opacity:1!important;transform:none!important;will-change:auto!important}
+  .ui-tilt,.ui-hover-lift:hover,.ui-pressable:active {transform:none!important}
+}
