@@ -43,11 +43,14 @@
     <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark theme" title="Toggle theme"><span aria-hidden="true">◐</span><span class="theme-label">Theme</span></button>
   </div>
 </header>
+{% if not u %}
 <header class="deployment-notice" role="status" style="background:#101b30;color:#dceaff;border-bottom:1px solid rgba(148,181,235,.18);padding:14px 20px;text-align:center;font-size:14px;line-height:1.55">
   <strong>STAGING DEMO ENVIRONMENT</strong> — This is a demonstration copy, not the production attendance system.
   <div style="margin-top:5px">Created by <strong>Pavan Kumar</strong>. For the original production application, visit <a href="https://real-time-face-attendance-1.onrender.com" target="_blank" rel="noopener noreferrer" style="font-weight:700;text-decoration:underline;color:#75cfff">Production application</a>.
   Source: <a href="https://github.com/pavankumarpunugu/real-time-face-attendance" target="_blank" rel="noopener noreferrer" style="font-weight:700;text-decoration:underline;color:#75cfff">GitHub project</a>.</div>
  </header>
+{% endif %}
+
 <main class="container" id="main-content">
   {% block content %}{% endblock %}
 </main>
