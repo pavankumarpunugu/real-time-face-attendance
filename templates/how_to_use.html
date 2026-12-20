@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">QUICK START GUIDE</div>
+    <h1>How to Use FaceAttend</h1>
+    <p class="muted">Follow the steps for your account type. The available tools depend on whether you are signed in as an administrator or a student.</p>
+  </div>
+</div>
+
+{% if current_user().role == 'admin' %}
+<div class="panel">
+  <h2>Administrator guide</h2>
+  <p class="muted">Set up the timetable and student records before running attendance.</p>
+  <ol class="howto-list">
+    <li><strong>Create subjects.</strong> Open <em>Overview → Subjects</em>. Add each subject with its subject code and name.</li>
+    <li><strong>Set the daily timetable.</strong> Open <em>Schedule</em>, choose a subject, set its start time and duration, then select <em>Add Daily Class</em>. Today's class sessions are generated from this timetable.</li>
+    <li><strong>Register students.</strong> Select <em>Register Student</em>. Enter the student's roll number, name and other details, create a temporary password, start the camera and capture all three face samples. Select <em>Save Student</em> after all three samples are captured. Give the student their login details securely.</li>
+    <li><strong>Generate the class QR code.</strong> In <em>Overview → QR Codes</em>, generate the QR code for the relevant subject and display it to the class. QR codes are time-limited, so generate them for the class session when needed.</li>
+    <li><strong>Students mark attendance.</strong> Students sign in to their own accounts, open <em>Scan QR</em>, allow camera access, scan the displayed code and complete face verification.</li>
+    <li><strong>Use the face attendance page if needed.</strong> Open <em>Take Attendance</em>, select today's class, choose <em>Start Camera</em> and allow camera access. The system checks the face and records attendance for a successful match.</li>
+    <li><strong>Review records.</strong> Use <em>Reports</em> or the <em>Attendance</em> and <em>Students</em> sections in Overview to review attendance and student information. Use manual attendance controls only when an authorized correction is required.</li>
+  </ol>
+</div>
+
+<div class="panel">
+  <h2>Administrator tips</h2>
+  <ul>
+    <li>Register a student and capture three clear face samples before attempting face attendance.</li>
+    <li>Use good lighting, keep the face visible and ensure the browser has camera permission.</li>
+    <li>Check that the subject has a timetable entry for the current day before generating a QR code.</li>
+    <li>Do not share administrator credentials with students. Each student should use their own account.</li>
+    <li>Manual attendance changes affect official records. Verify the student and class before making a correction.</li>
+  </ul>
+</div>
+{% else %}
+<div class="panel">
+  <h2>Student guide</h2>
+  <p class="muted">Use your own student account to mark attendance and check your attendance record.</p>
+  <ol class="howto-list">
+    <li><strong>Sign in.</strong> Use the student username and temporary password provided by your administrator. If prompted, change your temporary password before continuing.</li>
+    <li><strong>Open Scan QR.</strong> On your dashboard, select <em>Mark Attendance</em> or scroll to <em>Scan QR to Mark Attendance</em>.</li>
+    <li><strong>Allow camera access.</strong> Select <em>Start Camera</em> and allow the browser to use your camera. Camera access requires HTTPS on supported browsers.</li>
+    <li><strong>Scan the class QR code.</strong> Point your camera at the QR code displayed by your teacher. Keep the code inside the scan frame until it is recognized.</li>
+    <li><strong>Verify your face.</strong> Follow the on-screen step and look towards the camera in good lighting. Keep your face clearly visible while verification completes.</li>
+    <li><strong>Check the result.</strong> Wait for the success or error message. A successful verification records attendance for your signed-in account, subject to the class schedule and QR validity rules.</li>
+    <li><strong>Review your attendance.</strong> Your dashboard shows your attendance percentage, classes attended and class-by-class attendance history.</li>
+  </ol>
+</div>
+
+<div class="panel">
+  <h2>If scanning does not work</h2>
+  <ul>
+    <li>Check that you are signed in with your own student account and that the administrator has registered your face samples.</li>
+    <li>Allow camera permission in the browser and close other apps that may be using the camera.</li>
+    <li>Move to a well-lit area, clean the camera lens and keep your face unobstructed.</li>
+    <li>Ask your teacher to generate a fresh QR code if the displayed code has expired or the class attendance window has closed.</li>
+    <li>If the class is not listed or attendance is unavailable, contact the administrator to check the timetable and holiday settings.</li>
+  </ul>
+</div>
+{% endif %}
+
+<div class="panel">
+  <h2>Important notes</h2>
+  <ul>
+    <li>Attendance is linked to the account that is currently signed in. Do not sign in using another person's account.</li>
+    <li>QR attendance is restricted by the class schedule and time-limited QR validation. Duplicate attendance for the same student and class is prevented.</li>
+    <li>Face matching can be affected by lighting, camera quality and the quality of the enrollment samples. If verification repeatedly fails, contact the administrator rather than trying to bypass it.</li>
+    <li>This is a staging demonstration environment. Demo data may be reset when the staging service restarts or is redeployed. Do not enter real student personal or biometric data.</li>
+  </ul>
+</div>
+
+<style>
+.howto-list{padding-left:24px;display:grid;gap:14px;line-height:1.7}
+.howto-list li{padding-left:5px}
+.howto-list strong{color:var(--text,inherit)}
+.panel ul:not(.howto-list){padding-left:22px;line-height:1.8}
+.panel li{margin-bottom:7px}
+</style>
+{% endblock %}
