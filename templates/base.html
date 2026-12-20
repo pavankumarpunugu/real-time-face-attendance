@@ -27,9 +27,11 @@
       <a href="{{ url_for('attendance_page') }}">Take Attendance</a>
       <a href="{{ url_for('admin_dashboard') }}#qr">QR Codes</a>
       <a href="{{ url_for('reports') }}">Reports</a>
+      <a href="{{ url_for('how_to_use') }}">How to Use</a>
     {% else %}
       <a href="{{ url_for('student_dashboard') }}">My Dashboard</a>
       <a href="{{ url_for('student_dashboard') }}#scan-qr">Scan QR</a>
+      <a href="{{ url_for('how_to_use') }}">How to Use</a>
     {% endif %}
     <form method="post" action="{{ url_for('logout') }}" class="logout-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
