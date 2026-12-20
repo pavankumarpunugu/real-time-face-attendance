@@ -225,3 +225,211 @@ a:not(.button):not(.quick-action):hover{color:#f0abfc}
  .student-hero,.page-head{align-items:flex-start;flex-direction:column}
 }
 @media(prefers-reduced-motion:reduce){#main-content{animation:none!important}.card,.panel{transition:none!important}}
+
+
+/* ==========================================================================
+   STAGING LIGHT THEME FIX
+   Must remain last: overrides the dark-only application bridge above.
+========================================================================== */
+html:has(body[data-theme="light"]) { color-scheme: light; }
+html:has(body[data-theme="dark"]) { color-scheme: dark; }
+body[data-theme="light"] {
+  color-scheme: light !important;
+  --text-main:#17243a; --text-muted:#64748b; --border-glass:#dce5f1;
+  --bg-main:#f3f6fc; --bg-surface:#fff; --bg-input:#f7f9fd;
+  color:#17243a !important;
+  background:radial-gradient(ellipse at 12% 0%,rgba(66,123,232,.12),transparent 36%),
+             radial-gradient(ellipse at 90% 12%,rgba(37,190,210,.08),transparent 30%),
+             #f3f6fc !important;
+  background-attachment:scroll !important;
+}
+body[data-theme="light"] .topbar,
+body[data-theme="light"] .topbar.ui-navbar {
+  color:#17243a !important; background:rgba(255,255,255,.92) !important;
+  border-color:#dce5f1 !important; box-shadow:0 8px 28px rgba(24,48,83,.08) !important;
+}
+body[data-theme="light"] .brand,
+body[data-theme="light"] h1, body[data-theme="light"] h2,
+body[data-theme="light"] h3, body[data-theme="light"] h4,
+body[data-theme="light"] label, body[data-theme="light"] td,
+body[data-theme="light"] .card strong, body[data-theme="light"] .login-card h1 {
+  color:#17243a !important; -webkit-text-fill-color:#17243a !important;
+  background:none !important;
+}
+body[data-theme="light"] p, body[data-theme="light"] .muted,
+body[data-theme="light"] .hint, body[data-theme="light"] .status,
+body[data-theme="light"] .eyebrow, body[data-theme="light"] .card span,
+body[data-theme="light"] .card small, body[data-theme="light"] .dashboard-date,
+body[data-theme="light"] .app-footer { color:#64748b !important; }
+body[data-theme="light"] .topbar nav a,
+body[data-theme="light"] .nav-link-button { color:#475569 !important; }
+body[data-theme="light"] .topbar nav a:hover,
+body[data-theme="light"] .topbar nav a.is-current,
+body[data-theme="light"] .nav-link-button:hover {
+  color:#1e293b !important; background:#eef2ff !important;
+}
+body[data-theme="light"] .card,
+body[data-theme="light"] .panel,
+body[data-theme="light"] .login-card,
+body[data-theme="light"] .result-box,
+body[data-theme="light"] .attendance-help,
+body[data-theme="light"] .student-welcome-strip,
+body[data-theme="light"] .dashboard-toolbar,
+body[data-theme="light"] .admin-tabs,
+body[data-theme="light"] .qr-step,
+body[data-theme="light"] .report-card,
+body[data-theme="light"] .table-wrap,
+body[data-theme="light"] .camera {
+  color:#17243a !important;
+  background:#fff !important;
+  border-color:#dce5f1 !important;
+  box-shadow:0 12px 32px rgba(24,48,83,.08) !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+}
+body[data-theme="light"] .admin-tab-btn { color:#64748b !important; }
+body[data-theme="light"] .admin-tab-btn:hover { color:#334155 !important; background:#eef2ff !important; }
+body[data-theme="light"] .admin-tab-btn.active {
+  color:#fff !important; background:linear-gradient(110deg,#397cf4,#2abed2) !important;
+}
+body[data-theme="light"] input,
+body[data-theme="light"] select,
+body[data-theme="light"] textarea {
+  color:#17243a !important; background:#f7f9fd !important;
+  border-color:#cbd5e1 !important; color-scheme:light !important;
+}
+body[data-theme="light"] input::placeholder,
+body[data-theme="light"] textarea::placeholder { color:#94a3b8 !important; }
+body[data-theme="light"] .result-box,
+body[data-theme="light"] .status,
+body[data-theme="light"] .samples,
+body[data-theme="light"] .hint,
+body[data-theme="light"] .empty-state,
+body[data-theme="light"] th {
+  color:#334155 !important; background:#f7f9fd !important; border-color:#dce5f1 !important;
+}
+body[data-theme="light"] table { color:#334155 !important; }
+body[data-theme="light"] td { border-color:#e2e8f0 !important; }
+body[data-theme="light"] tr:hover td { background:#f1f5f9 !important; }
+body[data-theme="light"] .theme-toggle,
+body[data-theme="light"] .mobile-nav-toggle {
+  color:#334155 !important; background:#f1f5f9 !important; border-color:#dce5f1 !important;
+}
+body[data-theme="light"] .student-hero {
+  color:#17243a !important; background:linear-gradient(120deg,#e8f1ff,#dcecff 60%,#d9f6f5) !important;
+}
+body[data-theme="light"] .student-hero h1 { color:#17243a !important; -webkit-text-fill-color:#17243a !important; }
+body[data-theme="light"] .student-hero .muted { color:#48617e !important; }
+body[data-theme="light"] .student-hero .eyebrow { color:#2468bd !important; }
+body[data-theme="light"] .camera,
+body[data-theme="light"] .camera-wrapper { background:#e8eef7 !important; border-color:#dce5f1 !important; }
+body[data-theme="light"] .qr-step-icon { background:#e6edf7 !important; color:#52647d !important; }
+body[data-theme="light"] .error { color:#a12626 !important; background:#fff0ef !important; border-color:#f3c5c1 !important; }
+body[data-theme="light"] .app-footer { border-color:#dce5f1 !important; }
+body[data-theme="light"] .deployment-notice {
+  color:#334155 !important; background:#eef4ff !important; border-color:#dce5f1 !important;
+}
+@media (prefers-reduced-motion:reduce) {
+  body[data-theme="light"] *, body[data-theme="light"] *::before,
+  body[data-theme="light"] *::after { transition:none !important; }
+}
+
+
+/* ==========================================================================
+   FACEATTEND THEME SYSTEM + FINISHING POLISH
+   Shared by staging and production. Theme state is controlled by base.html.
+========================================================================== */
+html { scroll-behavior:smooth; }
+body {
+  --theme-page:#0b1120;
+  --theme-panel:rgba(20,31,53,.86);
+  --theme-panel-solid:#17243b;
+  --theme-ink:#f8fafc;
+  --theme-muted:#a6b2c8;
+  --theme-line:rgba(167,185,226,.17);
+  --theme-shadow:0 18px 48px rgba(0,0,0,.22);
+  color:var(--theme-ink);
+  transition:background-color .28s ease,color .28s ease;
+}
+body[data-theme="dark"] {
+  color-scheme:dark;
+  --theme-page:#0b1120;--theme-panel:rgba(20,31,53,.86);--theme-panel-solid:#17243b;
+  --theme-ink:#f8fafc;--theme-muted:#a6b2c8;--theme-line:rgba(167,185,226,.17);
+  --theme-shadow:0 18px 48px rgba(0,0,0,.22);
+}
+body[data-theme="light"] {
+  color-scheme:light;
+  --theme-page:#f3f6fc;--theme-panel:rgba(255,255,255,.94);--theme-panel-solid:#fff;
+  --theme-ink:#17243a;--theme-muted:#64748b;--theme-line:#dce5f1;
+  --theme-shadow:0 14px 36px rgba(24,48,83,.09);
+  color:#17243a!important;
+  background:radial-gradient(ellipse at 12% 0%,rgba(66,123,232,.12),transparent 36%),
+             radial-gradient(ellipse at 90% 12%,rgba(37,190,210,.08),transparent 30%),
+             #f3f6fc!important;
+  background-attachment:scroll!important;
+}
+body[data-theme="light"] .topbar,
+body[data-theme="light"] .topbar.ui-navbar {
+  color:#17243a!important;background:rgba(255,255,255,.9)!important;
+  border-color:#dce5f1!important;box-shadow:0 8px 28px rgba(24,48,83,.08)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(145%)!important;backdrop-filter:blur(18px) saturate(145%)!important;
+}
+body[data-theme="light"] .brand,
+body[data-theme="light"] h1,body[data-theme="light"] h2,body[data-theme="light"] h3,
+body[data-theme="light"] h4,body[data-theme="light"] label,body[data-theme="light"] td,
+body[data-theme="light"] .card strong,body[data-theme="light"] .login-card h1 {
+  color:#17243a!important;-webkit-text-fill-color:#17243a!important;background:none!important;
+}
+body[data-theme="light"] p,body[data-theme="light"] .muted,body[data-theme="light"] .hint,
+body[data-theme="light"] .status,body[data-theme="light"] .card span,
+body[data-theme="light"] .card small,body[data-theme="light"] .dashboard-date,
+body[data-theme="light"] .app-footer {color:#64748b!important}
+body[data-theme="light"] .topbar nav a,body[data-theme="light"] .nav-link-button {color:#475569!important}
+body[data-theme="light"] .topbar nav a:hover,body[data-theme="light"] .topbar nav a.is-current,
+body[data-theme="light"] .nav-link-button:hover {color:#1e293b!important;background:#eef2ff!important}
+body[data-theme="light"] .card,body[data-theme="light"] .panel,
+body[data-theme="light"] .login-card,body[data-theme="light"] .result-box,
+body[data-theme="light"] .attendance-help,body[data-theme="light"] .student-welcome-strip,
+body[data-theme="light"] .dashboard-toolbar,body[data-theme="light"] .admin-tabs,
+body[data-theme="light"] .qr-step,body[data-theme="light"] .report-card,
+body[data-theme="light"] .table-wrap,body[data-theme="light"] .camera,
+body[data-theme="light"] .quick-action {
+  color:#17243a!important;background:#fff!important;border-color:#dce5f1!important;
+  box-shadow:0 12px 32px rgba(24,48,83,.08)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+body[data-theme="light"] input,body[data-theme="light"] select,
+body[data-theme="light"] textarea {
+  color:#17243a!important;background:#f7f9fd!important;border-color:#cbd5e1!important;color-scheme:light!important;
+}
+body[data-theme="light"] input::placeholder,body[data-theme="light"] textarea::placeholder {color:#94a3b8!important}
+body[data-theme="light"] th {color:#334155!important;background:#eef2ff!important}
+body[data-theme="light"] td,body[data-theme="light"] th {border-color:#e2e8f0!important}
+body[data-theme="light"] tr:hover td {background:#f1f5f9!important}
+body[data-theme="light"] .admin-tab-btn {color:#64748b!important}
+body[data-theme="light"] .admin-tab-btn.active {color:#fff!important;background:linear-gradient(110deg,#397cf4,#2abed2)!important}
+body[data-theme="light"] .theme-toggle,body[data-theme="light"] .mobile-nav-toggle {
+  color:#334155!important;background:#f1f5f9!important;border-color:#dce5f1!important;
+}
+body[data-theme="light"] .student-hero {background:linear-gradient(120deg,#e8f1ff,#dcecff 60%,#d9f6f5)!important}
+body[data-theme="light"] .student-hero h1 {color:#17243a!important;-webkit-text-fill-color:#17243a!important}
+body[data-theme="light"] .student-hero .muted {color:#48617e!important}
+body[data-theme="light"] .camera,body[data-theme="light"] .camera-wrapper {background:#e8eef7!important;border-color:#dce5f1!important}
+body[data-theme="light"] .error {color:#a12626!important;background:#fff0ef!important;border-color:#f3c5c1!important}
+body[data-theme="light"] .app-footer {background:rgba(255,255,255,.6)!important;border-color:#dce5f1!important}
+body[data-theme="light"] .deployment-notice {color:#334155!important;background:#eef4ff!important;border-color:#dce5f1!important}
+body[data-theme="light"] .topbar nav {background:rgba(255,255,255,.98)!important;border-color:#dce5f1!important}
+.theme-toggle {
+  min-width:44px;min-height:42px;border-radius:999px!important;
+  transition:transform .22s ease,box-shadow .22s ease,background .22s ease!important;
+}
+.theme-toggle:hover {transform:translateY(-2px);box-shadow:0 8px 22px rgba(99,102,241,.2)!important}
+body[data-theme="dark"] .theme-toggle {box-shadow:0 0 0 1px rgba(129,140,248,.12),0 8px 24px rgba(0,0,0,.18)!important}
+.card,.panel,.login-card,.quick-action,.primary,.secondary,.success,.danger,
+input,select,textarea,.admin-tab-btn {transition-property:background-color,color,border-color,box-shadow,transform!important;transition-duration:.24s!important}
+.card:hover,.panel:hover,.quick-action:hover {transform:translateY(-3px)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible {
+  outline:3px solid rgba(129,140,248,.72)!important;outline-offset:3px!important;
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after {scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
