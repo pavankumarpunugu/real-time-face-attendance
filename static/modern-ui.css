@@ -1,0 +1,110 @@
+/*
+ * FaceAttend Modern UI System — namespaced, dependency-free layer.
+ * Load after style.css; existing application selectors remain untouched.
+ */
+:root {
+  --bg-main:#0f172a; --bg-surface:rgba(30,41,59,.72); --bg-input:rgba(15,23,42,.65);
+  --primary:#6366f1; --secondary:#ec4899; --accent:#10b981;
+  --text-main:#f8fafc; --text-muted:#94a3b8; --border-glass:rgba(255,255,255,.12);
+  --ease-smooth:cubic-bezier(.22,1,.36,1); --ease-spring:cubic-bezier(.68,-.15,.265,1.15);
+  --ease-bounce:cubic-bezier(.34,1.56,.64,1);
+  --ui-shadow-deep:0 24px 70px rgba(2,6,23,.38);
+  --ui-focus-ring:0 0 0 3px rgba(99,102,241,.38),0 0 0 1px #c7d2fe;
+}
+/* Ambient gradient orbs */
+.ui-bg-orbs{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;isolation:isolate}
+.ui-orb{position:absolute;width:clamp(15rem,34vw,34rem);aspect-ratio:1;border-radius:50%;filter:blur(90px);opacity:.42;transform:translate3d(0,0,0);will-change:transform;animation:ui-orb-float 18s var(--ease-smooth) infinite alternate}
+.ui-orb:nth-child(1){top:-12%;left:-8%;background:radial-gradient(circle,rgba(99,102,241,.95),transparent 68%)}
+.ui-orb:nth-child(2){top:28%;right:-12%;background:radial-gradient(circle,rgba(236,72,153,.8),transparent 68%);animation-delay:-6s;animation-duration:22s}
+.ui-orb:nth-child(3){bottom:-24%;left:34%;background:radial-gradient(circle,rgba(16,185,129,.7),transparent 68%);animation-delay:-11s;animation-duration:25s}
+@keyframes ui-orb-float{from{transform:translate3d(-3%,-2%,0) scale(.94)}to{transform:translate3d(5%,7%,0) scale(1.08)}}
+/* Glass surfaces and navigation */
+.ui-glass{background:var(--bg-surface);border:1px solid var(--border-glass);box-shadow:0 8px 24px rgba(2,6,23,.18),0 24px 64px rgba(2,6,23,.2),inset 0 1px 0 rgba(255,255,255,.07);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.ui-card{position:relative;border:1px solid var(--border-glass);border-radius:1.25rem;background:var(--bg-surface);box-shadow:0 12px 34px rgba(2,6,23,.2);transform:translate3d(0,0,0);transition:transform .45s var(--ease-smooth),border-color .35s,box-shadow .45s var(--ease-smooth)}
+.ui-card:hover{transform:translate3d(0,-6px,0);border-color:rgba(165,180,252,.48);box-shadow:0 22px 52px rgba(2,6,23,.3),0 0 28px rgba(99,102,241,.1)}
+.ui-navbar{position:sticky;top:0;z-index:100;background:rgba(15,23,42,.78);border-bottom:1px solid var(--border-glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.ui-link{position:relative;display:inline-flex;align-items:center;color:var(--text-muted);text-decoration:none;transition:color .25s}
+.ui-link::after{position:absolute;right:0;bottom:-.35rem;left:0;height:2px;content:"";background:linear-gradient(90deg,var(--primary),var(--secondary));transform:scaleX(0);transform-origin:left;transition:transform .35s var(--ease-smooth)}
+.ui-link:hover,.ui-link:focus-visible{color:var(--text-main)}
+.ui-link:hover::after,.ui-link:focus-visible::after,.ui-link[aria-current=page]::after{transform:scaleX(1)}
+.ui-gradient-text{color:transparent;background:linear-gradient(110deg,#a5b4fc 5%,var(--primary) 45%,var(--secondary) 95%);-webkit-background-clip:text;background-clip:text}
+/* Button base and seven styles */
+.ui-btn{--ui-btn-bg:rgba(255,255,255,.06);--ui-btn-color:var(--text-main);position:relative;display:inline-flex;min-height:2.8rem;align-items:center;justify-content:center;gap:.65rem;overflow:hidden;padding:.78rem 1.25rem;border:1px solid var(--border-glass);border-radius:.85rem;background:var(--ui-btn-bg);color:var(--ui-btn-color);font:inherit;font-weight:700;line-height:1.15;text-align:center;text-decoration:none;cursor:pointer;isolation:isolate;transform:translate3d(0,0,0);transition:transform .28s var(--ease-smooth),box-shadow .28s,border-color .28s,background .28s,color .28s;-webkit-tap-highlight-color:transparent}
+.ui-btn:disabled,.ui-btn[aria-disabled=true]{opacity:.55;cursor:not-allowed;transform:none}
+.ui-btn:focus-visible,.ui-field input:focus-visible,.ui-field textarea:focus-visible,.ui-field select:focus-visible,.ui-auth-box button:focus-visible,.ui-auth-box a:focus-visible{outline:3px solid #f8fafc;outline-offset:3px;box-shadow:var(--ui-focus-ring)}
+.ui-btn-shimmer{border-color:rgba(255,255,255,.22);background:linear-gradient(110deg,#4f46e5,#7c3aed 48%,#db2777);box-shadow:0 10px 28px rgba(99,102,241,.28),inset 0 1px 0 rgba(255,255,255,.2)}
+.ui-btn-shimmer::before{position:absolute;z-index:-1;top:-80%;left:-45%;width:32%;height:260%;content:"";background:linear-gradient(90deg,transparent,rgba(255,255,255,.42),transparent);transform:skewX(-25deg) translateX(-220%);transition:transform .8s var(--ease-smooth)}
+.ui-btn-shimmer:hover:not(:disabled){transform:translate3d(0,-3px,0);box-shadow:0 16px 36px rgba(99,102,241,.38)}
+.ui-btn-shimmer:hover::before{transform:skewX(-25deg) translateX(650%)}
+.ui-btn-glow{border:1px solid transparent;background:linear-gradient(#111827,#111827) padding-box,conic-gradient(from var(--ui-glow-angle,0deg),#6366f1,#ec4899,#10b981,#6366f1) border-box;box-shadow:0 8px 26px rgba(2,6,23,.28)}
+.ui-btn-glow::before{position:absolute;z-index:-1;inset:-2px;border-radius:inherit;content:"";background:conic-gradient(from var(--ui-glow-angle,0deg),#6366f1,#ec4899,#10b981,#6366f1);filter:blur(12px);opacity:.48;animation:ui-glow-rotate 4s linear infinite}
+@property --ui-glow-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes ui-glow-rotate{to{--ui-glow-angle:360deg}}
+.ui-btn-liquid{overflow:hidden;border:1px solid rgba(129,140,248,.72);background:transparent;color:#c7d2fe}
+.ui-btn-liquid::before{position:absolute;z-index:-1;right:0;bottom:0;left:0;height:0;content:"";background:linear-gradient(110deg,var(--primary),var(--secondary));transition:height .42s var(--ease-smooth)}
+.ui-btn-liquid:hover::before,.ui-btn-liquid:focus-visible::before{height:100%}
+.ui-btn-liquid:hover{color:#fff;border-color:transparent}
+.ui-btn-arrow{background:rgba(255,255,255,.07);border-color:var(--border-glass)}
+.ui-btn-arrow .ui-arrow{display:inline-block;transition:transform .38s var(--ease-spring)}
+.ui-btn-arrow:hover .ui-arrow{transform:translate3d(6px,0,0)}
+.ui-btn-3d{border-color:#4f46e5;background:#6366f1;box-shadow:0 5px 0 #3730a3,0 10px 22px rgba(79,70,229,.24);transition:transform .12s,box-shadow .12s,filter .2s}
+.ui-btn-3d:hover{filter:brightness(1.08);transform:translateY(-2px);box-shadow:0 7px 0 #3730a3,0 13px 25px rgba(79,70,229,.3)}
+.ui-btn-3d:active{transform:translateY(4px);box-shadow:0 1px 0 #3730a3,0 3px 8px rgba(79,70,229,.2)}
+.ui-btn-magnetic{border-color:rgba(255,255,255,.28);border-radius:999px;background:#f8fafc;color:#111827;box-shadow:0 12px 30px rgba(2,6,23,.24);will-change:transform}
+.ui-btn-ghost{border-color:rgba(199,210,254,.55);border-radius:999px;background:rgba(15,23,42,.18);color:#f8fafc}
+.ui-btn-ghost:hover{background:rgba(99,102,241,.2);border-color:#c7d2fe;transform:translateY(-2px)}
+.ui-btn.ui-is-loading{color:transparent!important;pointer-events:none}
+.ui-btn.ui-is-loading::after{position:absolute;width:1.05rem;height:1.05rem;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-right-color:#fff;border-radius:50%;content:"";animation:ui-spin .7s linear infinite}
+@keyframes ui-spin{to{transform:rotate(360deg)}}
+.ui-btn.ui-is-shake{animation:ui-shake .42s ease both}
+@keyframes ui-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+/* Floating labels and password controls */
+.ui-field{position:relative;display:grid;gap:.35rem;padding-top:.55rem}
+.ui-field input,.ui-field textarea,.ui-field select{width:100%;min-height:3.2rem;box-sizing:border-box;padding:1.1rem .9rem .55rem;border:1px solid var(--border-glass);border-radius:.8rem;background:var(--bg-input);color:var(--text-main);font:inherit;transition:border-color .25s,box-shadow .25s,background .25s}
+.ui-field input::placeholder,.ui-field textarea::placeholder{color:transparent}
+.ui-field input:focus,.ui-field textarea:focus,.ui-field select:focus{border-color:rgba(129,140,248,.9);outline:0;box-shadow:0 0 0 3px rgba(99,102,241,.18)}
+.ui-field label{position:absolute;top:1.55rem;left:.9rem;color:var(--text-muted);pointer-events:none;transform-origin:left;transition:top .22s var(--ease-smooth),transform .22s var(--ease-smooth),color .22s}
+.ui-field input:focus~label,.ui-field input:not(:placeholder-shown)~label,.ui-field textarea:focus~label,.ui-field textarea:not(:placeholder-shown)~label,.ui-field select:focus~label{top:.08rem;color:#a5b4fc;transform:scale(.78)}
+.ui-password-wrap{position:relative}
+.ui-password-wrap input{padding-right:3.2rem}
+.ui-password-toggle{position:absolute;top:50%;right:.65rem;display:grid;width:2.1rem;height:2.1rem;place-items:center;border:0;border-radius:.55rem;background:transparent;color:var(--text-muted);cursor:pointer;transform:translateY(-50%)}
+.ui-password-toggle:hover{background:rgba(148,163,184,.12);color:var(--text-main)}
+/* Split sign-in / sign-up card */
+.ui-auth-box{position:relative;display:grid;width:min(100%,800px);min-height:500px;grid-template-columns:1fr 1fr;overflow:hidden;margin:2rem auto;border:1px solid var(--border-glass);border-radius:22px;background:rgba(15,23,42,.94);box-shadow:var(--ui-shadow-deep);color:var(--text-main)}
+.ui-auth-panel{z-index:1;display:flex;min-width:0;flex-direction:column;align-items:center;justify-content:center;padding:clamp(1.5rem,4vw,3rem);text-align:center;transition:transform .72s var(--ease-spring),opacity .45s}
+.ui-auth-panel form{width:100%;max-width:320px}
+.ui-sign-up{grid-column:2;grid-row:1;opacity:0;transform:translateX(12%);pointer-events:none}
+.ui-sign-in{grid-column:1;grid-row:1}
+.ui-auth-box.ui-right-panel-active .ui-sign-in{opacity:0;transform:translateX(-12%);pointer-events:none}
+.ui-auth-box.ui-right-panel-active .ui-sign-up{opacity:1;transform:translateX(0);pointer-events:auto}
+.ui-overlay-wrap{position:absolute;z-index:3;top:0;left:50%;width:50%;height:100%;overflow:hidden;transform:translateX(0);transition:transform .72s var(--ease-spring)}
+.ui-overlay{position:relative;left:-100%;display:flex;width:200%;height:100%;align-items:center;justify-content:center;background:linear-gradient(125deg,#4338ca,#7c3aed 48%,#db2777);color:#fff;transform:translateX(0);transition:transform .72s var(--ease-spring)}
+.ui-overlay-panel{display:flex;width:50%;height:100%;flex-direction:column;align-items:center;justify-content:center;padding:clamp(1.5rem,4vw,3rem);text-align:center}
+.ui-overlay-left{transform:translateX(-8%)}
+.ui-auth-box.ui-right-panel-active .ui-overlay-wrap{transform:translateX(-100%)}
+.ui-auth-box.ui-right-panel-active .ui-overlay{transform:translateX(50%)}
+.ui-auth-box.ui-right-panel-active .ui-overlay-left{transform:translateX(0)}
+.ui-auth-box.ui-right-panel-active .ui-overlay-right{transform:translateX(8%)}
+.ui-auth-switch-inline{display:none}
+/* Scroll reveal and stagger utilities */
+.ui-reveal{opacity:0;transform:translate3d(0,24px,0);transition:opacity .65s var(--ease-smooth),transform .65s var(--ease-smooth);will-change:opacity,transform}
+.ui-reveal.ui-is-visible{opacity:1;transform:translate3d(0,0,0)}
+.ui-delay-1{transition-delay:.08s}.ui-delay-2{transition-delay:.16s}.ui-delay-3{transition-delay:.24s}
+/* Responsive auth fallback */
+@media(max-width:720px){
+ .ui-auth-box{display:flex;min-height:0;flex-direction:column;gap:0;border-radius:18px}
+ .ui-auth-box .ui-overlay-wrap{display:none}
+ .ui-auth-panel{width:100%;box-sizing:border-box;padding:2rem 1.25rem}
+ .ui-sign-in{display:flex}.ui-sign-up{display:none;opacity:1;transform:none;pointer-events:auto}
+ .ui-auth-box.ui-right-panel-active .ui-sign-in{display:none}
+ .ui-auth-box.ui-right-panel-active .ui-sign-up{display:flex}
+ .ui-auth-switch-inline{display:inline-flex;margin-top:1rem;color:#c7d2fe}
+}
+@media(max-width:480px){.ui-btn{width:100%}.ui-bg-orbs .ui-orb{filter:blur(70px)}}
+/* Reduced-motion and keyboard accessibility */
+@media(prefers-reduced-motion:reduce){
+ .ui-orb,.ui-btn-glow::before,.ui-btn.ui-is-loading::after,.ui-btn.ui-is-shake{animation:none!important}
+ .ui-reveal{opacity:1;transform:none;transition:none;will-change:auto}
+ .ui-card,.ui-btn,.ui-btn::before,.ui-btn-liquid::before,.ui-overlay-wrap,.ui-overlay,.ui-auth-panel,.ui-link::after,.ui-btn-arrow .ui-arrow,.ui-field label{transition:none!important}
+ .ui-btn-magnetic{transform:none!important}
+}
