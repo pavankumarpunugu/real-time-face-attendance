@@ -661,6 +661,12 @@ def home():
     )
 
 
+@app.route("/how-to-use")
+@login_required
+def how_to_use():
+    return render_template("how_to_use.html")
+
+
 @app.route(
     "/login",
     methods=["GET", "POST"]
